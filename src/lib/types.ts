@@ -48,6 +48,7 @@ export interface ConfigOption {
   description: string;
   source: ConfigScope;
   validation: ValidationConstraints;
+  isSet: boolean; // Whether this option is set in the config (false = available but not configured)
 }
 
 /**

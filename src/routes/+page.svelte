@@ -303,31 +303,36 @@
     {:else if activeTab === 'general'}
       <div class="options-grid">
         {#each generalOptions as option (option.path)}
-          {#if option.valueType === 'string'}
-            <StringOption {option} scope={targetScope} />
-          {:else if option.valueType === 'number'}
-            <NumberOption {option} scope={targetScope} />
-          {:else if option.valueType === 'array'}
-            <ArrayOption {option} scope={targetScope} />
-          {:else if option.valueType === 'object'}
-            <ObjectOption {option} scope={targetScope} />
-          {:else if option.valueType === 'boolean'}
-            <ToggleSwitch
-              label={option.label}
-              path={option.path}
-              checked={option.value as boolean}
-              disabled={loading}
-              onToggle={async () => {
-                // Reload to reflect changes
-                await loadOptions();
-              }}
-            />
-          {:else}
-            <div class="simple-option">
-              <span class="option-label">{option.label}</span>
-              <code class="option-value">{JSON.stringify(option.value)}</code>
-            </div>
-          {/if}
+          <div class="option-wrapper" class:option-unset={!option.isSet}>
+            {#if !option.isSet}
+              <span class="unset-badge" title="Not configured in {targetScope} scope">Available</span>
+            {/if}
+            {#if option.valueType === 'string'}
+              <StringOption {option} scope={targetScope} />
+            {:else if option.valueType === 'number'}
+              <NumberOption {option} scope={targetScope} />
+            {:else if option.valueType === 'array'}
+              <ArrayOption {option} scope={targetScope} />
+            {:else if option.valueType === 'object'}
+              <ObjectOption {option} scope={targetScope} />
+            {:else if option.valueType === 'boolean'}
+              <ToggleSwitch
+                label={option.label}
+                path={option.path}
+                checked={option.value as boolean}
+                disabled={loading}
+                onToggle={async () => {
+                  // Reload to reflect changes
+                  await loadOptions();
+                }}
+              />
+            {:else}
+              <div class="simple-option">
+                <span class="option-label">{option.label}</span>
+                <code class="option-value">{JSON.stringify(option.value)}</code>
+              </div>
+            {/if}
+          </div>
         {/each}
       </div>
     {/if}
@@ -616,6 +621,33 @@
     font-size: 0.9em;
   }
 
+  /* Unset options styling */
+  .option-wrapper {
+    position: relative;
+  }
+
+  .option-unset {
+    opacity: 0.6;
+    border: 2px dashed #d0d0d0;
+    border-radius: 8px;
+    padding: 0.5rem;
+    background: #fafafa;
+  }
+
+  .unset-badge {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    padding: 0.25rem 0.65rem;
+    background: #e3f2fd;
+    color: #1976d2;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    z-index: 1;
+    pointer-events: none;
+  }
+
   /* Dark mode */
   @media (prefers-color-scheme: dark) {
     :root {
@@ -702,6 +734,16 @@
 
     .help-text a {
       color: #6c9eff;
+    }
+
+    .option-unset {
+      border-color: #444;
+      background: #1e1e1e;
+    }
+
+    .unset-badge {
+      background: #1e3a5f;
+      color: #64b5f6;
     }
   }
 </style>

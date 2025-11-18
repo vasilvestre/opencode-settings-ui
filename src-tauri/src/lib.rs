@@ -102,6 +102,7 @@ async fn get_all_options(
 }
 
 /// Get all configuration options from a specific scope
+/// Returns all schema properties with is_set=true for values present in config
 #[tauri::command]
 async fn get_options_from_scope(
     scope: String,
@@ -116,7 +117,7 @@ async fn get_options_from_scope(
     let schema = state.get_schema().await;
     let inspector = SchemaInspector::new(&schema);
     
-    let options = extract_all_fields_with_metadata(&config, "", &inspector, &schema);
+    let options = extract_fields_with_schema(&config, "", &inspector, &schema, config_scope);
     Ok(options)
 }
 
@@ -515,6 +516,8 @@ pub struct ConfigOption {
     pub description: String,
     pub source: ConfigScope,
     pub validation: ValidationConstraints,
+    #[serde(rename = "isSet")]
+    pub is_set: bool,
 }
 
 /// Result of validating a configuration value
@@ -596,6 +599,7 @@ fn extract_all_fields_with_metadata(
                     description,
                     source: ConfigScope::Global, // TODO: Track actual source from merger
                     validation,
+                    is_set: true,
                 });
                 options.extend(extract_all_fields_with_metadata(val, &path, inspector, schema));
             } else {
@@ -607,7 +611,111 @@ fn extract_all_fields_with_metadata(
                     description,
                     source: ConfigScope::Global, // TODO: Track actual source from merger
                     validation,
+                    is_set: true,
                 });
+            }
+        }
+    }
+    
+    options
+}
+
+/// Extract fields from schema with is_set flags based on config values
+fn extract_fields_with_schema(
+    config: &Value,
+    prefix: &str,
+    inspector: &SchemaInspector,
+    schema: &Value,
+    scope: ConfigScope,
+) -> Vec<ConfigOption> {
+    let mut options = Vec::new();
+    
+    // Get all top-level properties from schema
+    if let Some(schema_obj) = schema.get("properties").and_then(|p| p.as_object()) {
+        for (key, _prop_schema) in schema_obj {
+            let path = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{}.{}", prefix, key)
+            };
+            
+            // Check if this property is set in the config
+            let config_value_opt = get_value_at_path(config, &path);
+            let is_set = config_value_opt.is_some();
+            
+            // Get metadata from schema
+            let validation = inspector.get_constraints(&path);
+            let description = inspector.get_description(schema, &path);
+            
+            // If set, use actual value; otherwise use a default/null value
+            let (config_value, value_type) = if let Some(val) = config_value_opt {
+                let cv = ConfigValue::from_json(val);
+                let vt = cv.value_type();
+                (cv, vt)
+            } else {
+                // Not set - use schema default or null
+                (ConfigValue::Null, ValueType::Null)
+            };
+            
+            options.push(ConfigOption {
+                path: path.clone(),
+                label: path_to_label(&path),
+                value: config_value,
+                value_type,
+                description,
+                source: scope,
+                validation,
+                is_set,
+            });
+            
+            // For objects that are set, recurse into them
+            if is_set {
+                if let Some(val) = config_value_opt {
+                    if val.is_object() {
+                        options.extend(extract_fields_with_schema(val, &path, inspector, schema, scope));
+                    }
+                }
+            }
+        }
+    }
+    
+    // Also extract any config values not in schema (for dynamic keys like mcp.*, formatter.*)
+    if let Some(config_obj) = config.as_object() {
+        for (key, val) in config_obj {
+            let path = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{}.{}", prefix, key)
+            };
+            
+            // Skip if already processed from schema
+            let is_schema_prop = schema
+                .get("properties")
+                .and_then(|p| p.as_object())
+                .map(|obj| obj.contains_key(key))
+                .unwrap_or(false);
+            
+            if !is_schema_prop {
+                let config_value = ConfigValue::from_json(val);
+                let value_type = config_value.value_type();
+                let validation = inspector.get_constraints(&path);
+                let description = inspector.get_description(schema, &path);
+                
+                options.push(ConfigOption {
+                    path: path.clone(),
+                    label: path_to_label(&path),
+                    value: config_value,
+                    value_type,
+                    description,
+                    source: scope,
+                    validation,
+                    is_set: true,
+                });
+                
+                // Recurse for objects
+                if val.is_object() {
+                    options.extend(extract_fields_with_schema(val, &path, inspector, schema, scope));
+                }
             }
         }
     }
@@ -640,6 +748,7 @@ fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
                     description: String::new(),
                     source: ConfigScope::Global,
                     validation: ValidationConstraints::default(),
+                    is_set: true,
                 });
                 options.extend(extract_all_fields(val, &path));
             } else {
@@ -651,6 +760,7 @@ fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
                     description: String::new(),
                     source: ConfigScope::Global,
                     validation: ValidationConstraints::default(),
+                    is_set: true,
                 });
             }
         }

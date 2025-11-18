@@ -41,7 +41,8 @@
         source: option.source,
         validation: {
           required: false
-        }
+        },
+        isSet: true // Object properties are always set if they exist
       };
     });
   });
