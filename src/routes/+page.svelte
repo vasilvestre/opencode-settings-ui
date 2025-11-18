@@ -5,6 +5,7 @@
   import NumberOption from '$lib/components/NumberOption.svelte';
   import ArrayOption from '$lib/components/ArrayOption.svelte';
   import ObjectOption from '$lib/components/ObjectOption.svelte';
+  import McpServerEditor from '$lib/components/McpServerEditor.svelte';
   import NonBooleanOption from '$lib/components/NonBooleanOption.svelte';
   import { getBooleanOptions, getAllOptions, toggleOption } from '$lib/config-api';
   import type { BooleanOption, ConfigOption } from '$lib/types';
@@ -312,7 +313,12 @@
                   {/each}
                 {:else}
                   {#each group.allOptions as option (option.path)}
-                    {#if option.valueType === 'string'}
+                    {#if option.path === 'mcp' && option.valueType === 'object'}
+                      <McpServerEditor 
+                        scope={targetScope} 
+                        mcpServers={option.value as Record<string, unknown>}
+                      />
+                    {:else if option.valueType === 'string'}
                       <StringOption {option} scope={targetScope} />
                     {:else if option.valueType === 'number'}
                       <NumberOption {option} scope={targetScope} />
