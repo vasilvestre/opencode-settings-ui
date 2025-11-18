@@ -7,11 +7,13 @@
   import ObjectOption from '$lib/components/ObjectOption.svelte';
   import McpServerEditor from '$lib/components/McpServerEditor.svelte';
   import FormatterEditor from '$lib/components/FormatterEditor.svelte';
+  import GenericCrudEditor from '$lib/components/GenericCrudEditor.svelte';
+  import { agentSchema, providerSchema, commandSchema, permissionSchema } from '$lib/crud-schemas';
   import { getAllOptions } from '$lib/config-api';
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
-  type Tab = 'mcp' | 'formatters' | 'general';
+  type Tab = 'mcp' | 'formatters' | 'agent' | 'provider' | 'command' | 'general';
 
   let allOptions = $state<ConfigOption[]>([]);
   let error = $state<string | null>(null);
@@ -38,15 +40,17 @@
   // Extract specific config objects for CRUD editors
   const mcpOption = $derived(allOptions.find(opt => opt.path === 'mcp'));
   const formatterOption = $derived(allOptions.find(opt => opt.path === 'formatter'));
+  const agentOption = $derived(allOptions.find(opt => opt.path === 'agent'));
+  const providerOption = $derived(allOptions.find(opt => opt.path === 'provider'));
+  const commandOption = $derived(allOptions.find(opt => opt.path === 'command'));
   
   // General options: exclude top-level objects with CRUD editors and their nested paths
+  const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command'];
   const generalOptions = $derived(
-    allOptions.filter(opt => 
-      opt.path !== 'mcp' && 
-      opt.path !== 'formatter' &&
-      !opt.path.startsWith('mcp.') && 
-      !opt.path.startsWith('formatter.')
-    )
+    allOptions.filter(opt => {
+      const topLevel = opt.path.split('.')[0];
+      return !excludedPaths.includes(topLevel);
+    })
   );
 
   function switchTab(tab: Tab) {
@@ -89,7 +93,7 @@
       type="button"
     >
       <span class="tab-icon">🔌</span>
-      <span class="tab-label">MCP Servers</span>
+      <span class="tab-label">MCP</span>
     </button>
     <button 
       class="tab" 
@@ -99,6 +103,33 @@
     >
       <span class="tab-icon">✨</span>
       <span class="tab-label">Formatters</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'agent'}
+      onclick={() => switchTab('agent')}
+      type="button"
+    >
+      <span class="tab-icon">🤖</span>
+      <span class="tab-label">Agents</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'provider'}
+      onclick={() => switchTab('provider')}
+      type="button"
+    >
+      <span class="tab-icon">🌐</span>
+      <span class="tab-label">Providers</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'command'}
+      onclick={() => switchTab('command')}
+      type="button"
+    >
+      <span class="tab-icon">⌨️</span>
+      <span class="tab-label">Commands</span>
     </button>
     <button 
       class="tab" 
@@ -138,6 +169,45 @@
           <p class="hint">Code formatters will appear here once configured</p>
         </div>
       {/if}
+    {:else if activeTab === 'agent'}
+      <GenericCrudEditor
+        configKey="agent"
+        scope={targetScope}
+        items={agentOption?.value as Record<string, unknown> ?? {}}
+        itemLabel="Agent"
+        itemLabelPlural="Agents"
+        idField="name"
+        schema={agentSchema}
+        icon="🤖"
+        emptyMessage="No agents configured yet."
+        addButtonText="Add Agent"
+      />
+    {:else if activeTab === 'provider'}
+      <GenericCrudEditor
+        configKey="provider"
+        scope={targetScope}
+        items={providerOption?.value as Record<string, unknown> ?? {}}
+        itemLabel="Provider"
+        itemLabelPlural="Providers"
+        idField="name"
+        schema={providerSchema}
+        icon="🌐"
+        emptyMessage="No custom providers configured."
+        addButtonText="Add Provider"
+      />
+    {:else if activeTab === 'command'}
+      <GenericCrudEditor
+        configKey="command"
+        scope={targetScope}
+        items={commandOption?.value as Record<string, unknown> ?? {}}
+        itemLabel="Command"
+        itemLabelPlural="Commands"
+        idField="name"
+        schema={commandSchema}
+        icon="⌨️"
+        emptyMessage="No custom commands configured."
+        addButtonText="Add Command"
+      />
     {:else if activeTab === 'general'}
       <div class="options-grid">
         {#each generalOptions as option (option.path)}
