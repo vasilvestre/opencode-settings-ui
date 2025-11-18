@@ -79,7 +79,7 @@ export class ConfigAPI {
     path: string,
     currentValue: boolean
   ): Promise<void> {
-    return invoke<void>('toggle_option', { scope, path, current_value: currentValue });
+    return invoke<void>('toggle_option', { scope, path, currentValue });
   }
 
   /**
