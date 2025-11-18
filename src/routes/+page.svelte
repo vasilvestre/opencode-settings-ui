@@ -7,7 +7,7 @@
   import ObjectOption from '$lib/components/ObjectOption.svelte';
   import GenericCrudEditor from '$lib/components/GenericCrudEditor.svelte';
   import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema, mcpSchema, formatterSchema } from '$lib/crud-schemas';
-  import { getAllOptions } from '$lib/config-api';
+  import { getAllOptions, getConfigPath } from '$lib/config-api';
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
@@ -18,6 +18,8 @@
   let loading = $state(false);
   let targetScope = $state<ConfigScope>('global');
   let activeTab = $state<Tab>('general');
+  let globalPath = $state<string>('~/.config/opencode/opencode.json');
+  let projectPath = $state<string>('./opencode.json');
 
   async function loadOptions() {
     loading = true;
@@ -31,8 +33,19 @@
     }
   }
 
+  async function loadConfigPaths() {
+    try {
+      globalPath = await getConfigPath('global');
+      projectPath = await getConfigPath('project');
+    } catch (err) {
+      // Keep default paths if loading fails
+      console.error('Failed to load config paths:', err);
+    }
+  }
+
   onMount(() => {
     loadOptions();
+    loadConfigPaths();
   });
 
   // Extract specific config objects for CRUD editors
@@ -76,8 +89,8 @@
     <div class="scope-selector">
       <label for="scope">Save changes to:</label>
       <select id="scope" bind:value={targetScope} disabled={loading}>
-        <option value="global">Global (~/.config/opencode/opencode.json)</option>
-        <option value="project">Project (./opencode.json)</option>
+        <option value="global">Global ({globalPath})</option>
+        <option value="project">Project ({projectPath})</option>
       </select>
     </div>
     
