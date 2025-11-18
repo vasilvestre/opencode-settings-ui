@@ -180,7 +180,7 @@
 
 <div class="array-option">
   <div class="label-section">
-    <label class="label">{option.label}</label>
+    <span class="label">{option.label}</span>
     <span class="path">{option.path}</span>
     {#if option.description}
       <span class="description">{option.description}</span>
@@ -222,7 +222,6 @@
             type="text"
             bind:value={editValue}
             onkeydown={(e) => handleKeydown(e, () => saveEdit(index))}
-            autofocus
           />
           <button
             class="control-btn save-btn"
@@ -239,9 +238,15 @@
             ✕
           </button>
         {:else}
-          <div class="item-value" ondblclick={() => startEdit(index)}>
+          <button 
+            class="item-value" 
+            onclick={() => startEdit(index)}
+            onkeydown={(e) => e.key === 'Enter' && startEdit(index)}
+            type="button"
+            title="Click to edit"
+          >
             {formatItem(item)}
-          </div>
+          </button>
           <button
             class="control-btn edit-btn"
             onclick={() => startEdit(index)}
@@ -388,6 +393,10 @@
     cursor: pointer;
     border-radius: 4px;
     transition: background 0.2s;
+    background: transparent;
+    border: none;
+    text-align: left;
+    width: 100%;
   }
 
   .item-value:hover {

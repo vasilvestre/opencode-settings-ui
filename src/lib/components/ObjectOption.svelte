@@ -159,12 +159,12 @@
 </script>
 
 <div class="object-option" style={indentStyle}>
-  <div class="header" onclick={toggleExpand}>
+  <div class="header" onclick={toggleExpand} onkeydown={(e) => e.key === 'Enter' && toggleExpand()} role="button" tabindex="0">
     <button class="expand-btn" type="button" title={isExpanded ? 'Collapse' : 'Expand'}>
       {isExpanded ? '▼' : '▶'}
     </button>
     <div class="label-section">
-      <label class="label">{option.label}</label>
+      <span class="label">{option.label}</span>
       <span class="path">{option.path}</span>
       <span class="property-count">{propertyCount} {propertyCount === 1 ? 'property' : 'properties'}</span>
     </div>
