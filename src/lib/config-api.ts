@@ -79,6 +79,13 @@ export class ConfigAPI {
   }
 
   /**
+   * Get all configuration options from a specific scope
+   */
+  static async getOptionsFromScope(scope: ConfigScope): Promise<ConfigOption[]> {
+    return invoke<ConfigOption[]>('get_options_from_scope', { scope });
+  }
+
+  /**
    * Toggle a boolean option in the configuration
    */
   static async toggleOption(
@@ -179,6 +186,7 @@ export const getConfigPath = (scope: ConfigScope) => ConfigAPI.getPath(scope);
 export const configExists = (scope: ConfigScope) => ConfigAPI.exists(scope);
 export const getBooleanOptions = () => ConfigAPI.getBooleanOptions();
 export const getAllOptions = () => ConfigAPI.getAllOptions();
+export const getOptionsFromScope = (scope: ConfigScope) => ConfigAPI.getOptionsFromScope(scope);
 export const toggleOption = (scope: ConfigScope, path: string, currentValue: boolean) =>
   ConfigAPI.toggleOption(scope, path, currentValue);
 export const updateOption = (scope: ConfigScope, path: string, value: unknown) =>

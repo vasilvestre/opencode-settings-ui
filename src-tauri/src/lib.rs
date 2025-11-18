@@ -101,6 +101,25 @@ async fn get_all_options(
     Ok(options)
 }
 
+/// Get all configuration options from a specific scope
+#[tauri::command]
+async fn get_options_from_scope(
+    scope: String,
+    state: tauri::State<'_, SchemaManager>,
+) -> Result<Vec<ConfigOption>, String> {
+    let config_scope = parse_scope(&scope)?;
+    let config = get_config_manager()
+        .load_scope(config_scope)
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+    
+    let schema = state.get_schema().await;
+    let inspector = SchemaInspector::new(&schema);
+    
+    let options = extract_all_fields_with_metadata(&config, "", &inspector, &schema);
+    Ok(options)
+}
+
 /// Toggle a boolean option in the configuration
 #[tauri::command]
 fn toggle_option(scope: String, path: String, current_value: bool) -> Result<(), String> {
@@ -900,6 +919,7 @@ pub fn run() {
             config_scope_exists,
             get_boolean_options,
             get_all_options,
+            get_options_from_scope,
             toggle_option,
             update_option,
             get_validation_constraints,

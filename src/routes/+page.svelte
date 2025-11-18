@@ -7,7 +7,7 @@
   import ObjectOption from '$lib/components/ObjectOption.svelte';
   import GenericCrudEditor from '$lib/components/GenericCrudEditor.svelte';
   import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema, mcpSchema, formatterSchema } from '$lib/crud-schemas';
-  import { getAllOptions, getConfigPath } from '$lib/config-api';
+  import { getAllOptions, getOptionsFromScope, getConfigPath } from '$lib/config-api';
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
@@ -25,13 +25,21 @@
     loading = true;
     error = null;
     try {
-      allOptions = await getAllOptions();
+      // Load options from the selected scope only
+      allOptions = await getOptionsFromScope(targetScope);
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
       loading = false;
     }
   }
+
+  // Reload options when scope changes
+  $effect(() => {
+    // React to scope changes
+    void targetScope;
+    loadOptions();
+  });
 
   async function loadConfigPaths() {
     try {
