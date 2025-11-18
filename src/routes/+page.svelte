@@ -211,6 +211,7 @@
         icon="🤖"
         emptyMessage="No agents configured yet."
         addButtonText="Add Agent"
+        enabledField="disable"
       />
     {:else if activeTab === 'provider'}
       <GenericCrudEditor
@@ -250,6 +251,7 @@
         icon="🔧"
         emptyMessage="No LSP servers configured."
         addButtonText="Add LSP Server"
+        enabledField="disabled"
       />
     {:else if activeTab === 'permission'}
       <div class="simple-editor">

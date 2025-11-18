@@ -30,7 +30,8 @@
     schema = [],
     icon = '⚙️',
     emptyMessage = undefined,
-    addButtonText = undefined
+    addButtonText = undefined,
+    enabledField = undefined
   }: { 
     configKey: string;
     scope?: 'global' | 'project' | 'custom';
@@ -42,6 +43,7 @@
     icon?: string;
     emptyMessage?: string;
     addButtonText?: string;
+    enabledField?: string; // Field name that controls enabled/disabled state (e.g., 'enabled', 'disabled', 'disable')
   } = $props();
 
   // Local state
@@ -184,6 +186,51 @@
     } catch (e) {
       error = e instanceof Error ? e.message : 'Failed to delete';
     }
+  }
+
+  // Toggle enabled/disabled state
+  async function toggleEnabled(id: string) {
+    if (!enabledField) return;
+    
+    const item = itemList[id];
+    if (!item) return;
+
+    try {
+      const currentValue = item[enabledField];
+      let newValue: boolean;
+      
+      // Handle different field name conventions
+      // 'enabled' field: true = enabled, false = disabled
+      // 'disabled' or 'disable' fields: false = enabled, true = disabled
+      if (enabledField === 'enabled') {
+        newValue = !currentValue;
+      } else {
+        newValue = !currentValue;
+      }
+      
+      const updatedItem = { ...item, [enabledField]: newValue };
+      itemList = { ...itemList, [id]: updatedItem };
+      
+      await updateOption(scope, configKey, itemList);
+    } catch (e) {
+      error = e instanceof Error ? e.message : 'Failed to toggle status';
+    }
+  }
+
+  // Check if item is enabled
+  function isItemEnabled(item: Record<string, unknown>): boolean {
+    if (!enabledField) return true;
+    
+    const value = item[enabledField];
+    
+    // Handle different field name conventions
+    if (enabledField === 'enabled') {
+      return value === true;
+    } else if (enabledField === 'disabled' || enabledField === 'disable') {
+      return value !== true;
+    }
+    
+    return true;
   }
 
   // Render field based on type
@@ -427,10 +474,26 @@
     {:else}
       <div class="items-list">
         {#each itemEntries as [id, item]}
-          <div class="item-card">
+          <div class="item-card" class:item-disabled={!isItemEnabled(item)}>
             <div class="item-header">
-              <h4>{id}</h4>
+              <div class="item-title">
+                <h4>{id}</h4>
+                {#if enabledField}
+                  <span class="status-badge" class:status-enabled={isItemEnabled(item)} class:status-disabled={!isItemEnabled(item)}>
+                    {isItemEnabled(item) ? '✓ Enabled' : '✗ Disabled'}
+                  </span>
+                {/if}
+              </div>
               <div class="item-actions">
+                {#if enabledField}
+                  <button 
+                    class="btn-icon btn-toggle" 
+                    onclick={() => toggleEnabled(id)}
+                    title={isItemEnabled(item) ? 'Disable' : 'Enable'}
+                  >
+                    {isItemEnabled(item) ? '⏸️' : '▶️'}
+                  </button>
+                {/if}
                 <button class="btn-icon" onclick={() => startEdit(id)} title="Edit">✏️</button>
                 <button 
                   class="btn-icon btn-delete" 
@@ -640,11 +703,22 @@
     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
   }
 
+  .item-card.item-disabled {
+    opacity: 0.6;
+    background: #f8f9fa;
+  }
+
   .item-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 0.75rem;
+  }
+
+  .item-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
   }
 
   .item-header h4 {
@@ -653,9 +727,39 @@
     color: #212529;
   }
 
+  .status-badge {
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .status-enabled {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+  }
+
+  .status-disabled {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+  }
+
   .item-actions {
     display: flex;
     gap: 0.5rem;
+  }
+
+  .btn-toggle {
+    background: #e3f2fd;
+    border: 1px solid #90caf9;
+  }
+
+  .btn-toggle:hover {
+    background: #bbdefb;
   }
 
   .item-details {
