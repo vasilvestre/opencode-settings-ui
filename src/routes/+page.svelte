@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import ToggleSwitch from '$lib/components/ToggleSwitch.svelte';
   import StringOption from '$lib/components/StringOption.svelte';
+  import NumberOption from '$lib/components/NumberOption.svelte';
   import NonBooleanOption from '$lib/components/NonBooleanOption.svelte';
   import { getBooleanOptions, getAllOptions, toggleOption } from '$lib/config-api';
   import type { BooleanOption, ConfigOption } from '$lib/types';
@@ -311,6 +312,8 @@
                   {#each group.allOptions as option (option.path)}
                     {#if option.valueType === 'string'}
                       <StringOption {option} scope={targetScope} />
+                    {:else if option.valueType === 'number'}
+                      <NumberOption {option} scope={targetScope} />
                     {:else if option.valueType === 'boolean'}
                       <ToggleSwitch
                         label={option.label}
