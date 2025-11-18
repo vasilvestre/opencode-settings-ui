@@ -1,0 +1,117 @@
+import { invoke } from '@tauri-apps/api/core';
+import type { BooleanOption, ValidationResult } from './types';
+
+/**
+ * Configuration scope indicating where a config file is located
+ */
+export type ConfigScope = 'global' | 'project' | 'custom';
+
+/**
+ * Configuration source with metadata
+ */
+export interface ConfigSource {
+  scope: ConfigScope;
+  path: string;
+  content: Record<string, unknown>;
+}
+
+/**
+ * Configuration API for loading and saving OpenCode config files
+ */
+export class ConfigAPI {
+  /**
+   * Load and merge all configuration sources
+   * Returns the final merged configuration
+   */
+  static async loadMergedConfig(): Promise<Record<string, unknown>> {
+    return invoke<Record<string, unknown>>('load_merged_config');
+  }
+
+  /**
+   * Load configuration from a specific scope (without merging)
+   * Returns null if the config file doesn't exist
+   */
+  static async loadScope(scope: ConfigScope): Promise<Record<string, unknown> | null> {
+    return invoke<Record<string, unknown> | null>('load_config_scope', { scope });
+  }
+
+  /**
+   * Save configuration to a specific scope
+   */
+  static async saveScope(scope: ConfigScope, config: Record<string, unknown>): Promise<void> {
+    return invoke<void>('save_config_scope', { scope, config });
+  }
+
+  /**
+   * Get all configuration sources with their metadata
+   * Useful for displaying which values come from which config
+   */
+  static async getSources(): Promise<ConfigSource[]> {
+    return invoke<ConfigSource[]>('get_config_sources');
+  }
+
+  /**
+   * Get the file path for a specific config scope
+   */
+  static async getPath(scope: ConfigScope): Promise<string> {
+    return invoke<string>('get_config_path', { scope });
+  }
+
+  /**
+   * Check if a config file exists for a given scope
+   */
+  static async exists(scope: ConfigScope): Promise<boolean> {
+    return invoke<boolean>('config_scope_exists', { scope });
+  }
+
+  /**
+   * Get all boolean options from the merged configuration
+   */
+  static async getBooleanOptions(): Promise<BooleanOption[]> {
+    return invoke<BooleanOption[]>('get_boolean_options');
+  }
+
+  /**
+   * Toggle a boolean option in the configuration
+   */
+  static async toggleOption(
+    scope: ConfigScope,
+    path: string,
+    currentValue: boolean
+  ): Promise<void> {
+    return invoke<void>('toggle_option', { scope, path, current_value: currentValue });
+  }
+
+  /**
+   * Validate configuration against schema
+   */
+  static async validateConfiguration(config: Record<string, unknown>): Promise<ValidationResult> {
+    return invoke<ValidationResult>('validate_configuration', { config });
+  }
+}
+
+/**
+ * Error thrown by config operations
+ */
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConfigError';
+  }
+}
+
+// Convenience functions for common operations
+export const loadMergedConfig = () => ConfigAPI.loadMergedConfig();
+export const loadGlobalConfig = () => ConfigAPI.loadScope('global');
+export const loadProjectConfig = () => ConfigAPI.loadScope('project');
+export const loadCustomConfig = () => ConfigAPI.loadScope('custom');
+export const saveGlobalConfig = (config: Record<string, unknown>) => ConfigAPI.saveScope('global', config);
+export const saveProjectConfig = (config: Record<string, unknown>) => ConfigAPI.saveScope('project', config);
+export const getConfigSources = () => ConfigAPI.getSources();
+export const getConfigPath = (scope: ConfigScope) => ConfigAPI.getPath(scope);
+export const configExists = (scope: ConfigScope) => ConfigAPI.exists(scope);
+export const getBooleanOptions = () => ConfigAPI.getBooleanOptions();
+export const toggleOption = (scope: ConfigScope, path: string, currentValue: boolean) =>
+  ConfigAPI.toggleOption(scope, path, currentValue);
+export const validateConfiguration = (config: Record<string, unknown>) =>
+  ConfigAPI.validateConfiguration(config);

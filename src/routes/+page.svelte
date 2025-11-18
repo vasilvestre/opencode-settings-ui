@@ -1,156 +1,407 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { onMount } from 'svelte';
+  import ToggleSwitch from '$lib/components/ToggleSwitch.svelte';
+  import { getBooleanOptions, toggleOption } from '$lib/config-api';
+  import type { BooleanOption } from '$lib/types';
+  import type { ConfigScope } from '$lib/config-api';
 
-  let name = $state("");
-  let greetMsg = $state("");
+  let options = $state<BooleanOption[]>([]);
+  let error = $state<string | null>(null);
+  let loading = $state(false);
+  let targetScope = $state<ConfigScope>('global');
+  let pendingChanges = $state<Map<string, boolean>>(new Map());
 
-  async function greet(event: Event) {
-    event.preventDefault();
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsg = await invoke("greet", { name });
+  async function loadOptions() {
+    loading = true;
+    error = null;
+    try {
+      options = await getBooleanOptions();
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      loading = false;
+    }
   }
+
+  async function handleToggle(option: BooleanOption) {
+    const newValue = !option.value;
+    
+    // Track pending change
+    pendingChanges.set(option.path, newValue);
+    pendingChanges = pendingChanges; // Trigger reactivity
+    
+    // Optimistically update UI
+    const idx = options.findIndex(o => o.path === option.path);
+    if (idx !== -1) {
+      options[idx].value = newValue;
+      options = options; // Trigger reactivity
+    }
+    
+    try {
+      await toggleOption(targetScope, option.path, !newValue);
+      // Remove from pending after successful save
+      pendingChanges.delete(option.path);
+      pendingChanges = pendingChanges;
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+      // Revert on error
+      if (idx !== -1) {
+        options[idx].value = !newValue;
+        options = options;
+      }
+      pendingChanges.delete(option.path);
+      pendingChanges = pendingChanges;
+    }
+  }
+
+  async function discardChanges() {
+    pendingChanges.clear();
+    pendingChanges = pendingChanges;
+    await loadOptions();
+  }
+
+  onMount(() => {
+    loadOptions();
+  });
+
+  let hasChanges = $derived(pendingChanges.size > 0);
 </script>
 
 <main class="container">
-  <h1>Welcome to Tauri + Svelte</h1>
+  <header>
+    <h1>OpenCode Settings</h1>
+    <p class="subtitle">Toggle Configuration Options</p>
+  </header>
 
-  <div class="row">
-    <a href="https://vite.dev" target="_blank">
-      <img src="/vite.svg" class="logo vite" alt="Vite Logo" />
-    </a>
-    <a href="https://tauri.app" target="_blank">
-      <img src="/tauri.svg" class="logo tauri" alt="Tauri Logo" />
-    </a>
-    <a href="https://svelte.dev" target="_blank">
-      <img src="/svelte.svg" class="logo svelte-kit" alt="SvelteKit Logo" />
-    </a>
+  {#if error}
+    <div class="error">
+      <strong>Error:</strong> {error}
+      <button class="error-close" onclick={() => error = null}>×</button>
+    </div>
+  {/if}
+
+  <div class="controls">
+    <div class="scope-selector">
+      <label for="scope">Save changes to:</label>
+      <select id="scope" bind:value={targetScope} disabled={loading}>
+        <option value="global">Global (~/.config/opencode/opencode.json)</option>
+        <option value="project">Project (./opencode.json)</option>
+      </select>
+    </div>
+    
+    <button class="reload-btn" onclick={loadOptions} disabled={loading}>
+      {loading ? 'Loading...' : 'Reload Options'}
+    </button>
   </div>
-  <p>Click on the Tauri, Vite, and SvelteKit logos to learn more.</p>
 
-  <form class="row" onsubmit={greet}>
-    <input id="greet-input" placeholder="Enter a name..." bind:value={name} />
-    <button type="submit">Greet</button>
-  </form>
-  <p>{greetMsg}</p>
+  {#if hasChanges}
+    <div class="changes-banner">
+      <span>You have {pendingChanges.size} unsaved change{pendingChanges.size === 1 ? '' : 's'}</span>
+      <button class="discard-btn" onclick={discardChanges}>Discard</button>
+    </div>
+  {/if}
+
+  <div class="content">
+    {#if loading}
+      <div class="loading">Loading configuration options...</div>
+    {:else if options.length === 0}
+      <div class="empty">
+        <p>No boolean configuration options found.</p>
+        <p class="hint">Boolean options like <code>autoupdate</code>, <code>autoshare</code>, and <code>snapshot</code> will appear here.</p>
+      </div>
+    {:else}
+      <div class="options-grid">
+        {#each options as option (option.path)}
+          <ToggleSwitch
+            label={option.label}
+            checked={option.value}
+            disabled={loading}
+            onToggle={() => handleToggle(option)}
+          />
+        {/each}
+      </div>
+    {/if}
+  </div>
+
+  <footer>
+    <p class="help-text">
+      Learn more: <a href="https://opencode.ai/docs/config/" target="_blank">OpenCode Config Docs</a>
+    </p>
+  </footer>
 </main>
 
 <style>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.svelte-kit:hover {
-  filter: drop-shadow(0 0 2em #ff3e00);
-}
-
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
   :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 400;
+    color: #0f0f0f;
+    background-color: #f6f6f6;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
   }
 
-  a:hover {
-    color: #24c8db;
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem;
   }
 
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
+  header {
+    text-align: center;
+    margin-bottom: 2rem;
   }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
 
+  h1 {
+    font-size: 2rem;
+    margin: 0;
+    color: #1a1a1a;
+  }
+
+  .subtitle {
+    color: #666;
+    margin: 0.5rem 0 0 0;
+  }
+
+  .error {
+    background-color: #fee;
+    border: 1px solid #fcc;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    color: #c00;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .error-close {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: #c00;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .scope-selector {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+  }
+
+  .scope-selector label {
+    font-weight: 500;
+    color: #333;
+  }
+
+  .scope-selector select {
+    flex: 1;
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: white;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+
+  .scope-selector select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .reload-btn {
+    padding: 0.5rem 1rem;
+    background-color: #396cd8;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s;
+  }
+
+  .reload-btn:hover:not(:disabled) {
+    background-color: #2952a8;
+  }
+
+  .reload-btn:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
+  }
+
+  .changes-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    color: #856404;
+    font-weight: 500;
+  }
+
+  .discard-btn {
+    padding: 0.375rem 0.75rem;
+    background: #856404;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+  }
+
+  .discard-btn:hover {
+    background: #664d03;
+  }
+
+  .content {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    padding: 1.5rem;
+    min-height: 300px;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+    font-size: 1.1rem;
+  }
+
+  .empty {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+  }
+
+  .empty p {
+    margin: 0.5rem 0;
+  }
+
+  .hint {
+    font-size: 0.9rem;
+    color: #999;
+  }
+
+  code {
+    background: #f0f0f0;
+    padding: 0.2rem 0.4rem;
+    border-radius: 3px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 0.85rem;
+  }
+
+  .options-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  footer {
+    margin-top: 2rem;
+    text-align: center;
+  }
+
+  .help-text {
+    color: #666;
+    font-size: 0.9rem;
+    margin: 0;
+  }
+
+  .help-text a {
+    color: #396cd8;
+    text-decoration: none;
+  }
+
+  .help-text a:hover {
+    text-decoration: underline;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color: #f6f6f6;
+      background-color: #1a1a1a;
+    }
+
+    h1 {
+      color: #f6f6f6;
+    }
+
+    .subtitle {
+      color: #aaa;
+    }
+
+    .error {
+      background-color: #4a1a1a;
+      border-color: #8a2a2a;
+      color: #ffaaaa;
+    }
+
+    .error-close {
+      color: #ffaaaa;
+    }
+
+    .controls {
+      background: #2a2a2a;
+    }
+
+    .scope-selector label {
+      color: #e0e0e0;
+    }
+
+    .scope-selector select {
+      background: #1e1e1e;
+      border-color: #444;
+      color: #e0e0e0;
+    }
+
+    .content {
+      background: #2a2a2a;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .empty {
+      color: #999;
+    }
+
+    code {
+      background: #1e1e1e;
+      color: #e0e0e0;
+    }
+
+    .help-text {
+      color: #aaa;
+    }
+
+    .help-text a {
+      color: #6c9eff;
+    }
+  }
 </style>

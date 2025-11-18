@@ -1,5 +1,8 @@
 # Agent Guidelines for opencode-settings-ui
 
+## Project Purpose
+This is a Tauri-based UI for managing OpenCode settings. Settings are read/written to `opencode.json` files (supports JSON and JSONC formats).
+
 ## Build/Test/Lint Commands
 - `bun run dev` - Start Vite dev server (port 1420)
 - `bun run build` - Build for production
@@ -19,3 +22,21 @@
 - **Error Handling**: Use try/catch for async Tauri commands, propagate Rust errors with `?`
 - **Architecture**: This is a Tauri SPA (SSR disabled), use adapter-static with fallback to index.html
 - **Rust Commands**: Define with `#[tauri::command]` macro, register in `invoke_handler`
+
+## OpenCode Configuration Reference
+- **Schema**: `https://opencode.ai/config.json` - Use for validation and autocomplete
+- **Docs**: https://opencode.ai/docs/config/ - Official configuration documentation
+- **Config Locations**: 
+  - Global: `~/.config/opencode/opencode.json`
+  - Project: `opencode.json` (in project root or Git directory)
+  - Custom: Via `OPENCODE_CONFIG` environment variable
+- **Config Merging**: Configs are deep-merged (project overrides global, custom overrides both)
+- **Key Options**: `theme`, `model`, `small_model`, `provider`, `agent`, `command`, `tools`, `tui`, `keybinds`, `mcp`, `instructions`, `permission`, `formatter`, `share`, `autoupdate`, `disabled_providers`
+- **Variable Substitution**: `{env:VAR_NAME}` for env vars, `{file:path}` for file contents
+
+## Active Technologies
+- Rust 1.75+ (backend), TypeScript 5.6+ strict mode (frontend) (001-toggle-options)
+- File system (`~/.config/opencode/opencode.json`, `./opencode.json`) (001-toggle-options)
+
+## Recent Changes
+- 001-toggle-options: Added Rust 1.75+ (backend), TypeScript 5.6+ strict mode (frontend)
