@@ -177,14 +177,24 @@
       return 'other';
     }
 
+    // Filter function to exclude nested MCP paths (handled by McpServerEditor)
+    function shouldIncludeOption(option: BooleanOption | ConfigOption): boolean {
+      // Keep the top-level "mcp" option (will render McpServerEditor)
+      // Exclude nested "mcp.servername" options (duplicates)
+      if (option.path.startsWith('mcp.')) {
+        return false;
+      }
+      return true;
+    }
+
     // Categorize options based on current view mode and filter by search
     if (viewMode === 'boolean') {
-      options.filter(matchesSearch).forEach(option => {
+      options.filter(matchesSearch).filter(shouldIncludeOption).forEach(option => {
         const category = categorizeByPath(option.path);
         groups[category].booleanOptions.push(option);
       });
     } else {
-      allOptions.filter(matchesSearch).forEach(option => {
+      allOptions.filter(matchesSearch).filter(shouldIncludeOption).forEach(option => {
         const category = categorizeByPath(option.path);
         groups[category].allOptions.push(option);
       });
