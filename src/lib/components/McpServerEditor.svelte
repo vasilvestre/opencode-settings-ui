@@ -214,6 +214,34 @@
     }
   }
 
+  // Toggle enabled state
+  async function toggleEnabled(serverId: string) {
+    const server = servers[serverId];
+    if (!server) return;
+
+    try {
+      const currentValue = server.enabled ?? true;
+      const newValue = !currentValue;
+      
+      const updatedServer: McpServerLocal = {
+        ...server,
+        enabled: newValue
+      };
+      
+      servers = { ...servers, [serverId]: updatedServer };
+      
+      const path = `mcp.${serverId}`;
+      await updateOption(scope, path, updatedServer);
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to toggle server status';
+    }
+  }
+
+  // Check if server is enabled
+  function isServerEnabled(server: McpServerLocal): boolean {
+    return server.enabled !== false;
+  }
+
   // Delete server with confirmation
   function confirmDelete(serverId: string) {
     deleteConfirm = serverId;
@@ -396,41 +424,58 @@
       </div>
     {:else}
       {#each serverEntries as [serverId, server] (serverId)}
-        <div class="server-card">
+        <div class="server-card" class:server-disabled={!isServerEnabled(server)}>
           <div class="server-header">
-            <h4>{serverId}</h4>
+            <div class="server-title">
+              <h4>{serverId}</h4>
+              <span class="status-badge" class:status-enabled={isServerEnabled(server)} class:status-disabled={!isServerEnabled(server)}>
+                {isServerEnabled(server) ? '✓ Enabled' : '✗ Disabled'}
+              </span>
+            </div>
             <div class="server-actions">
               <button 
-                class="edit-btn" 
-                onclick={() => startEdit(serverId)}
-                disabled={isAdding || editingServer !== null}
+                class="btn-icon btn-toggle" 
+                onclick={() => toggleEnabled(serverId)}
+                title={isServerEnabled(server) ? 'Disable' : 'Enable'}
                 type="button"
               >
-                Edit
+                {isServerEnabled(server) ? '⏸️' : '▶️'}
+              </button>
+              <button 
+                class="btn-icon" 
+                onclick={() => startEdit(serverId)}
+                disabled={isAdding || editingServer !== null}
+                title="Edit"
+                type="button"
+              >
+                ✏️
               </button>
               {#if deleteConfirm === serverId}
                 <button 
-                  class="confirm-delete-btn" 
+                  class="btn-icon btn-delete-confirm" 
                   onclick={() => deleteServer(serverId)}
+                  title="Confirm Delete"
                   type="button"
                 >
-                  Confirm Delete
+                  ✓
                 </button>
                 <button 
-                  class="cancel-btn-small" 
+                  class="btn-icon" 
                   onclick={() => deleteConfirm = null}
+                  title="Cancel"
                   type="button"
                 >
-                  Cancel
+                  ✕
                 </button>
               {:else}
                 <button 
-                  class="delete-btn" 
+                  class="btn-icon btn-delete" 
                   onclick={() => confirmDelete(serverId)}
                   disabled={isAdding || editingServer !== null}
+                  title="Delete"
                   type="button"
                 >
-                  Delete
+                  🗑️
                 </button>
               {/if}
             </div>
@@ -448,12 +493,6 @@
                 <code class="detail-value">{Object.keys(server.environment).length} variable(s)</code>
               </div>
             {/if}
-            <div class="detail-row">
-              <span class="detail-label">Status:</span>
-              <span class="status-badge" class:enabled={server.enabled !== false}>
-                {server.enabled !== false ? 'Enabled' : 'Disabled'}
-              </span>
-            </div>
             {#if server.timeout}
               <div class="detail-row">
                 <span class="detail-label">Timeout:</span>
@@ -748,11 +787,22 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
 
+  .server-card.server-disabled {
+    opacity: 0.6;
+    background: #f8f9fa;
+  }
+
   .server-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 12px;
+  }
+
+  .server-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
   }
 
   .server-header h4 {
@@ -764,65 +814,51 @@
 
   .server-actions {
     display: flex;
-    gap: 8px;
+    gap: 0.5rem;
   }
 
-  .edit-btn,
-  .delete-btn {
-    padding: 6px 12px;
-    border: 1px solid #ddd;
+  /* Unified button styles matching GenericCrudEditor */
+  .btn-icon {
+    padding: 0.35rem 0.5rem;
+    background: transparent;
+    border: 1px solid #dee2e6;
     border-radius: 4px;
-    background: white;
     cursor: pointer;
-    font-size: 13px;
-    transition: all 0.2s;
+    font-size: 1rem;
+    transition: all 0.15s;
   }
 
-  .edit-btn:hover:not(:disabled) {
-    background: #e3f2fd;
-    border-color: #1976d2;
-    color: #1976d2;
+  .btn-icon:hover:not(:disabled) {
+    background: #e9ecef;
   }
 
-  .delete-btn:hover:not(:disabled) {
-    background: #ffebee;
-    border-color: #f44336;
-    color: #f44336;
-  }
-
-  .edit-btn:disabled,
-  .delete-btn:disabled {
+  .btn-icon:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
 
-  .confirm-delete-btn {
-    padding: 6px 12px;
-    background: #f44336;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
+  .btn-toggle {
+    background: #e3f2fd;
+    border: 1px solid #90caf9;
   }
 
-  .confirm-delete-btn:hover {
-    background: #d32f2f;
+  .btn-toggle:hover {
+    background: #bbdefb;
   }
 
-  .cancel-btn-small {
-    padding: 6px 12px;
-    background: white;
-    color: #666;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 13px;
+  .btn-delete:hover:not(:disabled) {
+    background: #fff5f5;
+    border-color: #fcc;
   }
 
-  .cancel-btn-small:hover {
-    background: #f0f0f0;
+  .btn-delete-confirm {
+    background: #d4edda;
+    border-color: #c3e6cb;
+    color: #155724;
+  }
+
+  .btn-delete-confirm:hover {
+    background: #c3e6cb;
   }
 
   .server-details {
@@ -856,18 +892,26 @@
     border-radius: 3px;
   }
 
+  /* Unified status badge styles matching GenericCrudEditor */
   .status-badge {
-    font-size: 11px;
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
-    padding: 3px 8px;
-    border-radius: 4px;
-    background: #ffebee;
-    color: #f44336;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
   }
 
-  .status-badge.enabled {
-    background: #e8f5e9;
-    color: #4caf50;
+  .status-enabled {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+  }
+
+  .status-disabled {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
   }
 
   /* Dark mode */
@@ -989,35 +1033,46 @@
       border-color: #666;
     }
 
+    .server-card.server-disabled {
+      background: #1a1a1a;
+    }
+
     .server-header h4 {
       color: #e0e0e0;
     }
 
-    .edit-btn,
-    .delete-btn {
+    .btn-icon {
       background: #333;
       border-color: #555;
       color: #e0e0e0;
     }
 
-    .edit-btn:hover:not(:disabled) {
+    .btn-icon:hover:not(:disabled) {
+      background: #404040;
+    }
+
+    .btn-toggle {
       background: #1e3a5f;
       border-color: #64b5f6;
-      color: #64b5f6;
     }
 
-    .delete-btn:hover:not(:disabled) {
+    .btn-toggle:hover {
+      background: #2a4a6f;
+    }
+
+    .btn-delete:hover:not(:disabled) {
       background: #4a1e1e;
+      border-color: #f44336;
     }
 
-    .cancel-btn-small {
-      background: #333;
-      border-color: #555;
-      color: #e0e0e0;
+    .btn-delete-confirm {
+      background: #1e4a2e;
+      border-color: #81c784;
+      color: #81c784;
     }
 
-    .cancel-btn-small:hover {
-      background: #404040;
+    .btn-delete-confirm:hover {
+      background: #2e5a3e;
     }
 
     .detail-label {
@@ -1032,14 +1087,16 @@
       background: #1a1a1a;
     }
 
-    .status-badge {
-      background: #4a1e1e;
-      color: #f44336;
-    }
-
-    .status-badge.enabled {
+    .status-enabled {
       background: #1e4a2e;
       color: #81c784;
+      border-color: #2e5a3e;
+    }
+
+    .status-disabled {
+      background: #4a1e1e;
+      color: #f44336;
+      border-color: #6a2e2e;
     }
   }
 </style>
