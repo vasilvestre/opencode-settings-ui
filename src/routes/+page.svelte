@@ -13,6 +13,7 @@
   let targetScope = $state<ConfigScope>('global');
   let pendingChanges = $state<Map<string, boolean>>(new Map());
   let viewMode = $state<'boolean' | 'all'>('boolean');
+  let searchQuery = $state('');
 
   async function loadOptions() {
     loading = true;
@@ -100,6 +101,26 @@
     allOptions: ConfigOption[];
   }
 
+  // Filter options based on search query
+  function matchesSearch(option: BooleanOption | ConfigOption): boolean {
+    if (!searchQuery.trim()) return true;
+    
+    const query = searchQuery.toLowerCase();
+    const label = option.label.toLowerCase();
+    const path = option.path.toLowerCase();
+    
+    // Search in label and path
+    if (label.includes(query) || path.includes(query)) return true;
+    
+    // For non-boolean options, also search in value
+    if ('type' in option) {
+      const valueStr = JSON.stringify(option.value).toLowerCase();
+      if (valueStr.includes(query)) return true;
+    }
+    
+    return false;
+  }
+
   let groupedOptions = $derived.by(() => {
     const groups: Record<string, OptionGroup> = {
       general: {
@@ -151,14 +172,14 @@
       return 'other';
     }
 
-    // Categorize options based on current view mode
+    // Categorize options based on current view mode and filter by search
     if (viewMode === 'boolean') {
-      options.forEach(option => {
+      options.filter(matchesSearch).forEach(option => {
         const category = categorizeByPath(option.path);
         groups[category].booleanOptions.push(option);
       });
     } else {
-      allOptions.forEach(option => {
+      allOptions.filter(matchesSearch).forEach(option => {
         const category = categorizeByPath(option.path);
         groups[category].allOptions.push(option);
       });
@@ -217,6 +238,25 @@
     <button class="reload-btn" onclick={loadOptions} disabled={loading}>
       {loading ? 'Loading...' : 'Reload Options'}
     </button>
+  </div>
+
+  <div class="search-bar">
+    <svg class="search-icon" width="20" height="20" viewBox="0 0 20 20" fill="none">
+      <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
+      <path d="M12.5 12.5L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <input 
+      type="text" 
+      class="search-input" 
+      placeholder="Search settings by name, path, or value..."
+      bind:value={searchQuery}
+      disabled={loading}
+    />
+    {#if searchQuery}
+      <button class="clear-search" onclick={() => searchQuery = ''} type="button">
+        ×
+      </button>
+    {/if}
   </div>
 
   {#if hasChanges}
@@ -354,11 +394,73 @@
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
     padding: 1rem;
     background: white;
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .search-bar {
+    position: relative;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    background: white;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    gap: 0.75rem;
+    transition: border-color 0.2s;
+  }
+
+  .search-bar:focus-within {
+    border-color: #396cd8;
+  }
+
+  .search-icon {
+    color: #666;
+    flex-shrink: 0;
+  }
+
+  .search-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: 1rem;
+    color: #1a1a1a;
+    background: transparent;
+  }
+
+  .search-input::placeholder {
+    color: #999;
+  }
+
+  .search-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .clear-search {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    color: #666;
+    cursor: pointer;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.2s;
+    flex-shrink: 0;
+  }
+
+  .clear-search:hover {
+    background-color: #f0f0f0;
+    color: #333;
   }
 
   .scope-selector {
@@ -597,18 +699,6 @@
     }
   }
 
-  @media (min-width: 1200px) {
-    .groups-container {
-      grid-template-columns: repeat(3, 1fr);
-    }
-  }
-
-  @media (min-width: 1600px) {
-    .groups-container {
-      grid-template-columns: repeat(4, 1fr);
-    }
-  }
-
   footer {
     margin-top: 2rem;
     text-align: center;
@@ -655,6 +745,36 @@
 
     .controls {
       background: #2a2a2a;
+    }
+
+    .search-bar {
+      background: #2a2a2a;
+      border-color: #444;
+    }
+
+    .search-bar:focus-within {
+      border-color: #6c9eff;
+    }
+
+    .search-icon {
+      color: #999;
+    }
+
+    .search-input {
+      color: #e0e0e0;
+    }
+
+    .search-input::placeholder {
+      color: #666;
+    }
+
+    .clear-search {
+      color: #999;
+    }
+
+    .clear-search:hover {
+      background-color: #333;
+      color: #e0e0e0;
     }
 
     .scope-selector label {

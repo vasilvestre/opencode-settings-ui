@@ -127,7 +127,7 @@ async fn validate_configuration(
     let issues = validate_boolean_types(&config, &schema);
     
     Ok(ValidationResult {
-        valid: issues.is_empty(),
+        is_valid: issues.is_empty(),
         errors: issues,
     })
 }
@@ -148,28 +148,159 @@ struct BooleanOption {
     label: String,
 }
 
-#[derive(serde::Serialize)]
-#[serde(tag = "type", content = "value")]
-enum ConfigValue {
+/// Configuration value type discriminator
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ValueType {
+    Boolean,
+    String,
+    Number,
+    Object,
+    Array,
+    Null,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ConfigValue {
     Boolean(bool),
     String(String),
     Number(f64),
+    Object(serde_json::Map<String, Value>),
     Array(Vec<Value>),
     Null,
 }
 
-#[derive(serde::Serialize)]
-struct ConfigOption {
-    path: String,
-    #[serde(flatten)]
-    value: ConfigValue,
-    label: String,
+impl ConfigValue {
+    /// Get the type discriminator for this value
+    fn value_type(&self) -> ValueType {
+        match self {
+            ConfigValue::Boolean(_) => ValueType::Boolean,
+            ConfigValue::String(_) => ValueType::String,
+            ConfigValue::Number(_) => ValueType::Number,
+            ConfigValue::Object(_) => ValueType::Object,
+            ConfigValue::Array(_) => ValueType::Array,
+            ConfigValue::Null => ValueType::Null,
+        }
+    }
+    
+    /// Create ConfigValue from serde_json::Value
+    fn from_json(value: &Value) -> Self {
+        match value {
+            Value::Bool(b) => ConfigValue::Boolean(*b),
+            Value::String(s) => ConfigValue::String(s.clone()),
+            Value::Number(n) => ConfigValue::Number(n.as_f64().unwrap_or(0.0)),
+            Value::Object(obj) => ConfigValue::Object(obj.clone()),
+            Value::Array(arr) => ConfigValue::Array(arr.clone()),
+            Value::Null => ConfigValue::Null,
+        }
+    }
 }
 
-#[derive(serde::Serialize)]
-struct ValidationResult {
-    valid: bool,
-    errors: Vec<String>,
+/// Type-specific validation rules extracted from JSON Schema
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ValidationConstraints {
+    pub required: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enum_values: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_value: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_value: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_length: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_length: Option<usize>,
+}
+
+impl Default for ValidationConstraints {
+    fn default() -> Self {
+        Self {
+            required: false,
+            enum_values: None,
+            pattern: None,
+            min_value: None,
+            max_value: None,
+            min_length: None,
+            max_length: None,
+        }
+    }
+}
+
+/// Type of validation error
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ValidationErrorType {
+    Required,
+    Pattern,
+    Range,
+    Type,
+    Enum,
+}
+
+/// Details about a validation failure
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ValidationError {
+    pub field_path: String,
+    pub message: String,
+    pub error_type: ValidationErrorType,
+}
+
+/// Configuration for an MCP (Model Context Protocol) server
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct McpServerConfig {
+    pub server_id: String,
+    pub command: String,
+    #[serde(default)]
+    pub arguments: Vec<String>,
+    #[serde(default)]
+    pub env: std::collections::HashMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Value>,
+}
+
+/// Configuration for code formatters
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct FormatterConfig {
+    pub enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extensions: Option<Vec<String>>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub custom_properties: Option<serde_json::Map<String, Value>>,
+}
+
+/// Represents an item within an array-type configuration
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ArrayItem {
+    pub index: usize,
+    pub value: Value,
+    pub item_type: ValueType,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ConfigOption {
+    pub path: String,
+    pub label: String,
+    pub value: ConfigValue,
+    #[serde(rename = "valueType")]
+    pub value_type: ValueType,
+    pub description: String,
+    pub source: ConfigScope,
+    pub validation: ValidationConstraints,
+}
+
+/// Result of validating a configuration value
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ValidationResult {
+    #[serde(rename = "isValid")]
+    pub is_valid: bool,
+    pub errors: Vec<ValidationError>,
 }
 
 fn parse_scope(scope: &str) -> Result<ConfigScope, String> {
@@ -221,24 +352,32 @@ fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
                 format!("{}.{}", prefix, key)
             };
             
-            let config_value = match val {
-                Value::Bool(b) => ConfigValue::Boolean(*b),
-                Value::String(s) => ConfigValue::String(s.clone()),
-                Value::Number(n) => ConfigValue::Number(n.as_f64().unwrap_or(0.0)),
-                Value::Array(arr) => ConfigValue::Array(arr.clone()),
-                Value::Object(_) => {
-                    // For objects, recurse into them
-                    options.extend(extract_all_fields(val, &path));
-                    continue; // Skip adding the parent object itself
-                }
-                Value::Null => ConfigValue::Null,
-            };
+            let config_value = ConfigValue::from_json(val);
+            let value_type = config_value.value_type();
             
-            options.push(ConfigOption {
-                path: path.clone(),
-                value: config_value,
-                label: path_to_label(&path),
-            });
+            // For objects, recurse into them but also include the object itself
+            if val.is_object() {
+                options.push(ConfigOption {
+                    path: path.clone(),
+                    label: path_to_label(&path),
+                    value: config_value,
+                    value_type,
+                    description: String::new(),  // TODO: Get from schema
+                    source: ConfigScope::Global, // TODO: Track actual source
+                    validation: ValidationConstraints::default(),
+                });
+                options.extend(extract_all_fields(val, &path));
+            } else {
+                options.push(ConfigOption {
+                    path: path.clone(),
+                    label: path_to_label(&path),
+                    value: config_value,
+                    value_type,
+                    description: String::new(),  // TODO: Get from schema
+                    source: ConfigScope::Global, // TODO: Track actual source
+                    validation: ValidationConstraints::default(),
+                });
+            }
         }
     }
     
@@ -324,7 +463,7 @@ fn set_value_at_path(obj: &mut Value, path: &str, value: Value) -> Result<(), St
 }
 
 /// Validate that boolean fields in config match schema
-fn validate_boolean_types(config: &Value, schema: &Value) -> Vec<String> {
+fn validate_boolean_types(config: &Value, schema: &Value) -> Vec<ValidationError> {
     let mut errors = Vec::new();
     
     // Extract boolean field names from schema
@@ -334,7 +473,11 @@ fn validate_boolean_types(config: &Value, schema: &Value) -> Vec<String> {
                 if type_str == "boolean" {
                     if let Some(value) = config.get(key) {
                         if !value.is_boolean() {
-                            errors.push(format!("Field '{}' must be a boolean", key));
+                            errors.push(ValidationError {
+                                field_path: key.clone(),
+                                message: format!("Field '{}' must be a boolean", key),
+                                error_type: ValidationErrorType::Type,
+                            });
                         }
                     }
                 }

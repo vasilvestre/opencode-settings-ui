@@ -4,16 +4,16 @@
   let { option }: { option: ConfigOption } = $props();
 
   function formatValue(opt: ConfigOption): string {
-    switch (opt.type) {
-      case 'String':
+    switch (opt.valueType) {
+      case 'string':
         return opt.value as string;
-      case 'Number':
+      case 'number':
         return String(opt.value);
-      case 'Array':
+      case 'array':
         return JSON.stringify(opt.value, null, 2);
-      case 'Object':
+      case 'object':
         return JSON.stringify(opt.value, null, 2);
-      case 'Null':
+      case 'null':
         return 'null';
       default:
         return String(opt.value);
@@ -24,15 +24,15 @@
     return type.toLowerCase();
   }
 
-  const isMultiline = $derived(option.type === 'Array' || option.type === 'Object');
+  const isMultiline = $derived(option.valueType === 'array' || option.valueType === 'object');
 </script>
 
 <div class="option-container">
   <div class="label-section">
     <span class="label">{option.label}</span>
     <span class="path">{option.path}</span>
-    <span class="type-badge" class:string={option.type === 'String'} class:number={option.type === 'Number'} class:array={option.type === 'Array'} class:object={option.type === 'Object'}>
-      {getTypeLabel(option.type)}
+    <span class="type-badge" class:string={option.valueType === 'string'} class:number={option.valueType === 'number'} class:array={option.valueType === 'array'} class:object={option.valueType === 'object'}>
+      {getTypeLabel(option.valueType)}
     </span>
   </div>
   <div class="value-section">

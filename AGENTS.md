@@ -37,6 +37,7 @@ This is a Tauri-based UI for managing OpenCode settings. Settings are read/writt
 ## Active Technologies
 - Rust 1.75+ (backend), TypeScript 5.6+ strict mode (frontend) (001-toggle-options)
 - File system (`~/.config/opencode/opencode.json`, `./opencode.json`) (001-toggle-options)
+- Rust 1.75+ (backend), TypeScript 5.6+ strict mode (frontend) + Tauri 2, Svelte 5, SvelteKit, serde_json (Rust), jsonc-parser v0.23+ with CST feature, reqwest v0.12, tokio v1, dirs v5 (002-advanced-options-editing)
 
 ## Recent Changes
 - 001-toggle-options: Added Rust 1.75+ (backend), TypeScript 5.6+ strict mode (frontend)
