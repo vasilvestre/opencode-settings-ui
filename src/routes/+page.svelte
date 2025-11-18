@@ -11,7 +11,7 @@
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
-  type Tab = 'mcp' | 'formatters' | 'agent' | 'provider' | 'command' | 'lsp' | 'permission' | 'keybinds' | 'experimental' | 'general';
+  type Tab = 'mcp' | 'formatters' | 'agent' | 'provider' | 'command' | 'lsp' | 'watcher' | 'mode' | 'permission' | 'keybinds' | 'experimental' | 'general';
 
   let allOptions = $state<ConfigOption[]>([]);
   let error = $state<string | null>(null);
@@ -63,6 +63,8 @@
   const providerOption = $derived(allOptions.find(opt => opt.path === 'provider'));
   const commandOption = $derived(allOptions.find(opt => opt.path === 'command'));
   const lspOption = $derived(allOptions.find(opt => opt.path === 'lsp'));
+  const watcherOption = $derived(allOptions.find(opt => opt.path === 'watcher'));
+  const modeOption = $derived(allOptions.find(opt => opt.path === 'mode'));
   const permissionOption = $derived(allOptions.find(opt => opt.path === 'permission'));
   const keybindsOption = $derived(allOptions.find(opt => opt.path === 'keybinds'));
   const experimentalOption = $derived(allOptions.find(opt => opt.path === 'experimental'));
@@ -71,8 +73,11 @@
   const fileEditedHooksOption = $derived(allOptions.find(opt => opt.path === 'experimental.hook.file_edited'));
   const sessionCompletedHooksOption = $derived(allOptions.find(opt => opt.path === 'experimental.hook.session_completed'));
   
+  // Extract nested watcher options
+  const watcherIgnoreOption = $derived(allOptions.find(opt => opt.path === 'watcher.ignore'));
+  
   // General options: exclude top-level objects with CRUD editors and their nested paths
-  const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command', 'lsp', 'permission', 'keybinds', 'experimental'];
+  const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command', 'lsp', 'watcher', 'mode', 'permission', 'keybinds', 'experimental'];
   const generalOptions = $derived(
     allOptions.filter(opt => {
       const topLevel = opt.path.split('.')[0];
@@ -166,6 +171,24 @@
     >
       <span class="tab-icon">🔧</span>
       <span class="tab-label">LSP</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'watcher'}
+      onclick={() => switchTab('watcher')}
+      type="button"
+    >
+      <span class="tab-icon">👁️</span>
+      <span class="tab-label">Watcher</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'mode'}
+      onclick={() => switchTab('mode')}
+      type="button"
+    >
+      <span class="tab-icon">🔀</span>
+      <span class="tab-label">Mode</span>
     </button>
     <button 
       class="tab" 
@@ -288,6 +311,85 @@
         addButtonText="Add LSP Server"
         enabledField="disabled"
       />
+    {:else if activeTab === 'watcher'}
+      <div class="simple-editor">
+        <h2>👁️ File Watcher Configuration</h2>
+        <p class="hint">Configure which files and directories the file watcher should ignore. Uses glob patterns.</p>
+        
+        <div class="info-box">
+          <h3>ℹ️ About File Watching</h3>
+          <p>OpenCode watches files in your project for changes. You can specify patterns to ignore certain files or directories (e.g., <code>node_modules/**</code>, <code>*.log</code>).</p>
+          <p><strong>Common patterns:</strong></p>
+          <ul>
+            <li><code>node_modules/**</code> - Ignore all files in node_modules</li>
+            <li><code>*.log</code> - Ignore all log files</li>
+            <li><code>.git/**</code> - Ignore git directory</li>
+            <li><code>dist/**</code> - Ignore build output directory</li>
+          </ul>
+        </div>
+
+        <div class="options-grid">
+          {#if watcherIgnoreOption}
+            <ArrayOption option={watcherIgnoreOption} scope={targetScope} />
+          {:else}
+            <p class="empty-hint">No ignore patterns configured. All files will be watched.</p>
+          {/if}
+        </div>
+      </div>
+    {:else if activeTab === 'mode'}
+      <div class="simple-editor">
+        <div class="deprecation-warning">
+          <h2>🔀 Mode Configuration</h2>
+          <div class="warning-box">
+            <span class="warning-icon">⚠️</span>
+            <div class="warning-content">
+              <strong>Deprecated:</strong> The <code>mode</code> field is deprecated. Please use the <strong>Agent</strong> tab instead.
+              <button 
+                class="link-button" 
+                onclick={() => switchTab('agent')}
+                type="button"
+              >
+                Go to Agent Configuration →
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <p class="hint">For backwards compatibility, you can still edit mode configuration here. Consider migrating to the Agent tab.</p>
+        
+        <div class="options-grid">
+          {#each allOptions.filter(opt => opt.path.startsWith('mode.')) as option (option.path)}
+            <div class="option-wrapper" class:option-unset={!option.isSet}>
+              {#if !option.isSet}
+                <span class="unset-badge" title="Not configured in {targetScope} scope">Available</span>
+              {/if}
+              {#if option.valueType === 'object'}
+                <ObjectOption {option} scope={targetScope} />
+              {:else if option.valueType === 'string'}
+                <StringOption {option} scope={targetScope} />
+              {:else if option.valueType === 'number'}
+                <NumberOption {option} scope={targetScope} />
+              {:else if option.valueType === 'boolean'}
+                <ToggleSwitch
+                  label={option.label}
+                  path={option.path}
+                  checked={option.value as boolean}
+                  disabled={loading}
+                  onToggle={async () => {
+                    try {
+                      const newValue = !(option.value as boolean);
+                      await updateOption(targetScope, option.path, newValue);
+                      await loadOptions();
+                    } catch (err) {
+                      error = err instanceof Error ? err.message : 'Failed to toggle option';
+                    }
+                  }}
+                />
+              {/if}
+            </div>
+          {/each}
+        </div>
+      </div>
     {:else if activeTab === 'permission'}
       <div class="simple-editor">
         <h2>🔒 Global Permissions</h2>
@@ -762,6 +864,103 @@
     font-style: italic;
   }
 
+  /* Info and warning boxes */
+  .info-box {
+    padding: 1.5rem;
+    background: #e3f2fd;
+    border: 1px solid #90caf9;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+  }
+
+  .info-box h3 {
+    margin: 0 0 0.75rem 0;
+    font-size: 1.1rem;
+    color: #1976d2;
+  }
+
+  .info-box p {
+    margin: 0.5rem 0;
+    color: #555;
+    line-height: 1.6;
+  }
+
+  .info-box ul {
+    margin: 0.75rem 0;
+    padding-left: 1.5rem;
+    color: #555;
+  }
+
+  .info-box li {
+    margin: 0.25rem 0;
+  }
+
+  .info-box code {
+    background: #bbdefb;
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 0.9em;
+    color: #0d47a1;
+  }
+
+  .deprecation-warning {
+    margin-bottom: 1.5rem;
+  }
+
+  .deprecation-warning h2 {
+    margin: 0 0 1rem 0;
+  }
+
+  .warning-box {
+    display: flex;
+    gap: 1rem;
+    padding: 1.5rem;
+    background: #fff3e0;
+    border: 2px solid #ffb74d;
+    border-radius: 8px;
+    align-items: flex-start;
+  }
+
+  .warning-icon {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+  }
+
+  .warning-content {
+    flex: 1;
+  }
+
+  .warning-content strong {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: #e65100;
+  }
+
+  .warning-content code {
+    background: #ffe0b2;
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 0.9em;
+  }
+
+  .link-button {
+    margin-top: 0.75rem;
+    padding: 0.5rem 1rem;
+    background: #ff9800;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s;
+  }
+
+  .link-button:hover {
+    background: #f57c00;
+  }
+
   /* Unset options styling */
   .option-wrapper {
     position: relative;
@@ -902,6 +1101,48 @@
 
     .empty-hint {
       color: #666;
+    }
+
+    .info-box {
+      background: #1e3a5f;
+      border-color: #2c5f8d;
+    }
+
+    .info-box h3 {
+      color: #64b5f6;
+    }
+
+    .info-box p,
+    .info-box ul,
+    .info-box li {
+      color: #b3d9ff;
+    }
+
+    .info-box code {
+      background: #2c5f8d;
+      color: #90caf9;
+    }
+
+    .warning-box {
+      background: #3e2723;
+      border-color: #8d6e63;
+    }
+
+    .warning-content strong {
+      color: #ffab91;
+    }
+
+    .warning-content code {
+      background: #5d4037;
+      color: #ffccbc;
+    }
+
+    .link-button {
+      background: #ef6c00;
+    }
+
+    .link-button:hover {
+      background: #d84315;
     }
   }
 </style>
