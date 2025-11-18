@@ -155,7 +155,6 @@ enum ConfigValue {
     String(String),
     Number(f64),
     Array(Vec<Value>),
-    Object(serde_json::Map<String, Value>),
     Null,
 }
 
@@ -246,20 +245,6 @@ fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
     options
 }
 
-/// Convert a config key to a human-readable label
-fn key_to_label(key: &str) -> String {
-    key.split('_')
-        .map(|word| {
-            let mut chars = word.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 /// Convert a full path to a human-readable label
 /// Smart labeling based on context:
 /// - "mcp.deepwiki.enabled" -> "Deepwiki" (MCP plugin name)
@@ -288,8 +273,7 @@ fn path_to_label(path: &str) -> String {
 
 /// Capitalize a path segment, handling snake_case and kebab-case
 fn capitalize_segment(segment: &str) -> String {
-    segment.replace('-', " ")
-        .replace('_', " ")
+    segment.replace(['-', '_'], " ")
         .split_whitespace()
         .map(|word| {
             let mut chars = word.chars();

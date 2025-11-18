@@ -55,6 +55,7 @@
     border-radius: 8px;
     transition: all 0.2s ease;
     gap: 16px;
+    min-width: 0;
   }
 
   .option-container:hover {
@@ -83,6 +84,8 @@
     font-size: 12px;
     font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
     color: #666;
+    overflow-wrap: break-word;
+    word-break: break-all;
   }
 
   .type-badge {
@@ -120,6 +123,8 @@
   .value-section {
     flex-shrink: 0;
     max-width: 50%;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .value-display {
@@ -130,6 +135,8 @@
     border-radius: 6px;
     border: 1px solid #e0e0e0;
     font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+    overflow-wrap: break-word;
+    word-break: break-word;
   }
 
   .value-display.multiline {

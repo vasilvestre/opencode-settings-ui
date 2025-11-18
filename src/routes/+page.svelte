@@ -302,7 +302,7 @@
   }
 
   .container {
-    max-width: 800px;
+    max-width: 1400px;
     margin: 0 auto;
     padding: 2rem;
   }
@@ -511,7 +511,7 @@
 
   .groups-container {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 1.25rem;
     align-items: start;
   }
@@ -523,6 +523,8 @@
     border: 1px solid #e0e0e0;
     transition: all 0.2s ease;
     height: fit-content;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .option-group.collapsed {
@@ -585,6 +587,7 @@
     flex-direction: column;
     gap: 0.75rem;
     padding: 1rem 1.25rem 1.25rem;
+    min-width: 0;
   }
 
   /* Responsive breakpoints */

@@ -12,9 +12,6 @@ pub enum ConfigError {
     /// Failed to write config file
     WriteError { path: String, source: std::io::Error },
     
-    /// Config file not found
-    NotFound { scope: String, path: String },
-    
     /// Invalid JSON structure
     InvalidFormat { path: String, message: String },
     
@@ -33,9 +30,6 @@ pub enum ConfigError {
     /// Home directory not found
     HomeNotFound,
     
-    /// Git root not found when looking for project config
-    GitRootNotFound,
-    
     /// Permission denied
     PermissionDenied { path: String },
 }
@@ -51,9 +45,6 @@ impl fmt::Display for ConfigError {
             }
             Self::WriteError { path, source } => {
                 write!(f, "Failed to write config file '{}': {}", path, source)
-            }
-            Self::NotFound { scope, path } => {
-                write!(f, "Config file not found for scope '{}' at '{}'", scope, path)
             }
             Self::InvalidFormat { path, message } => {
                 write!(f, "Invalid config format in '{}': {}", path, message)
@@ -72,9 +63,6 @@ impl fmt::Display for ConfigError {
             }
             Self::HomeNotFound => {
                 write!(f, "Could not determine home directory")
-            }
-            Self::GitRootNotFound => {
-                write!(f, "Could not find git root directory for project config")
             }
             Self::PermissionDenied { path } => {
                 write!(f, "Permission denied accessing config file: '{}'", path)

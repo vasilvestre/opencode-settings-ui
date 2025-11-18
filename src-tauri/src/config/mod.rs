@@ -24,15 +24,7 @@ pub enum ConfigScope {
     Custom,
 }
 
-impl ConfigScope {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Global => "global",
-            Self::Project => "project",
-            Self::Custom => "custom",
-        }
-    }
-}
+
 
 /// Represents a configuration file with its source location
 #[derive(Debug, Clone)]

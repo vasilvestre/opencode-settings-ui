@@ -16,6 +16,11 @@ impl ConfigMerger {
     /// - Null values OVERRIDE (can unset values)
     /// - Primitives are replaced
     pub fn deep_merge(&self, base: &mut Value, overlay: &Value) {
+        Self::deep_merge_impl(base, overlay);
+    }
+
+    /// Internal implementation of deep_merge (static to avoid unused self warning)
+    fn deep_merge_impl(base: &mut Value, overlay: &Value) {
         match (base.as_object_mut(), overlay.as_object()) {
             // Both are objects: recursively merge
             (Some(base_map), Some(overlay_map)) => {
@@ -23,7 +28,7 @@ impl ConfigMerger {
                     match base_map.get_mut(key) {
                         Some(base_value) => {
                             // Key exists in both: recurse or replace
-                            self.deep_merge(base_value, overlay_value);
+                            Self::deep_merge_impl(base_value, overlay_value);
                         }
                         None => {
                             // Key only in overlay: insert it
@@ -45,6 +50,7 @@ impl ConfigMerger {
     }
 
     /// Merge multiple configs in order (first to last)
+    #[allow(dead_code)]
     pub fn merge_all(&self, configs: Vec<Value>) -> Value {
         let mut result = Value::Object(serde_json::Map::new());
         for config in configs {
