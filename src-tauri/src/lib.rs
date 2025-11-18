@@ -168,7 +168,7 @@ fn extract_boolean_fields(value: &Value, prefix: &str) -> Vec<BooleanOption> {
                 options.push(BooleanOption {
                     path: path.clone(),
                     value: bool_val,
-                    label: key_to_label(key),
+                    label: path_to_label(&path),
                 });
             } else if val.is_object() {
                 // Recurse into nested objects
@@ -183,6 +183,48 @@ fn extract_boolean_fields(value: &Value, prefix: &str) -> Vec<BooleanOption> {
 /// Convert a config key to a human-readable label
 fn key_to_label(key: &str) -> String {
     key.split('_')
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                None => String::new(),
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Convert a full path to a human-readable label
+/// Smart labeling based on context:
+/// - "mcp.deepwiki.enabled" -> "Deepwiki" (MCP plugin name)
+/// - "formatter.stylelint.disabled" -> "Stylelint" (formatter name)
+/// - "autoupdate" -> "Autoupdate"
+/// - "other.path.enabled" -> "Other > Path > Enabled" (full path for context)
+fn path_to_label(path: &str) -> String {
+    let parts: Vec<&str> = path.split('.').collect();
+    
+    // For mcp.X.enabled/disabled -> use X (the plugin/service name is what matters)
+    if parts.len() == 3 && parts[0] == "mcp" && (parts[2] == "enabled" || parts[2] == "disabled") {
+        return capitalize_segment(parts[1]);
+    }
+    
+    // For formatter.X.enabled/disabled -> use X (the formatter name is what matters)
+    if parts.len() == 3 && parts[0] == "formatter" && (parts[2] == "enabled" || parts[2] == "disabled") {
+        return capitalize_segment(parts[1]);
+    }
+    
+    // Default: show full path with separators for context
+    parts.iter()
+        .map(|segment| capitalize_segment(segment))
+        .collect::<Vec<_>>()
+        .join(" > ")
+}
+
+/// Capitalize a path segment, handling snake_case and kebab-case
+fn capitalize_segment(segment: &str) -> String {
+    segment.replace('-', " ")
+        .replace('_', " ")
+        .split_whitespace()
         .map(|word| {
             let mut chars = word.chars();
             match chars.next() {

@@ -73,10 +73,11 @@
   function toggleCollapse(groupTitle: string) {
     if (collapsedGroups.has(groupTitle)) {
       collapsedGroups.delete(groupTitle);
+      collapsedGroups = new Set(collapsedGroups); // Create new Set to trigger reactivity
     } else {
       collapsedGroups.add(groupTitle);
+      collapsedGroups = new Set(collapsedGroups); // Create new Set to trigger reactivity
     }
-    collapsedGroups = collapsedGroups; // Trigger reactivity
   }
 
   // Group options by category

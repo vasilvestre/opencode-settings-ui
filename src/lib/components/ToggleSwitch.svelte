@@ -26,7 +26,6 @@
   <div class="label-section">
     <span class="label">{label}</span>
     <span class="path">{path}</span>
-    <span class="status" class:enabled={checked}>{checked ? 'Enabled' : 'Disabled'}</span>
   </div>
   <div class="toggle-switch" class:checked>
     <div class="toggle-thumb"></div>
@@ -77,16 +76,6 @@
     color: #666;
   }
 
-  .status {
-    font-size: 13px;
-    font-weight: 500;
-    color: #999;
-  }
-
-  .status.enabled {
-    color: #4caf50;
-  }
-
   .toggle-switch {
     position: relative;
     width: 44px;
@@ -132,14 +121,6 @@
 
     .path {
       color: #999;
-    }
-
-    .status {
-      color: #666;
-    }
-
-    .status.enabled {
-      color: #66bb6a;
     }
 
     .toggle-switch {
