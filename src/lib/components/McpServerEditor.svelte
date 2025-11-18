@@ -10,8 +10,34 @@
     mcpServers?: Record<string, unknown>;
   } = $props();
 
+  // Parse and normalize MCP servers from the config value
+  function normalizeMcpServers(rawServers: Record<string, unknown>): Record<string, McpServerLocal> {
+    const normalized: Record<string, McpServerLocal> = {};
+    
+    for (const [key, value] of Object.entries(rawServers)) {
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const serverObj = value as Record<string, unknown>;
+        
+        // Validate required fields
+        if (Array.isArray(serverObj.command)) {
+          normalized[key] = {
+            type: 'local',
+            command: serverObj.command as string[],
+            environment: typeof serverObj.environment === 'object' && !Array.isArray(serverObj.environment) 
+              ? serverObj.environment as Record<string, string> 
+              : undefined,
+            enabled: typeof serverObj.enabled === 'boolean' ? serverObj.enabled : undefined,
+            timeout: typeof serverObj.timeout === 'number' ? serverObj.timeout : undefined
+          };
+        }
+      }
+    }
+    
+    return normalized;
+  }
+
   // Local state
-  let servers = $state<Record<string, McpServerLocal>>({ ...mcpServers as Record<string, McpServerLocal> });
+  let servers = $state<Record<string, McpServerLocal>>(normalizeMcpServers(mcpServers));
   let isAdding = $state(false);
   let editingServer = $state<string | null>(null);
   let error = $state('');
@@ -410,11 +436,13 @@
             </div>
           </div>
           <div class="server-details">
-            <div class="detail-row">
-              <span class="detail-label">Command:</span>
-              <code class="detail-value">{server.command.join(' ')}</code>
-            </div>
-            {#if server.environment && Object.keys(server.environment).length > 0}
+            {#if Array.isArray(server.command)}
+              <div class="detail-row">
+                <span class="detail-label">Command:</span>
+                <code class="detail-value">{server.command.join(' ')}</code>
+              </div>
+            {/if}
+            {#if server.environment && typeof server.environment === 'object' && Object.keys(server.environment).length > 0}
               <div class="detail-row">
                 <span class="detail-label">Environment:</span>
                 <code class="detail-value">{Object.keys(server.environment).length} variable(s)</code>
