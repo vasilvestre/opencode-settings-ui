@@ -353,3 +353,41 @@ export const formatterSchema: FieldSchema[] = [
     defaultValue: false
   }
 ];
+
+// File Edited Hook Configuration Schema
+// For experimental.hook.file_edited.<glob-pattern>
+export const fileEditedHookSchema: FieldSchema[] = [
+  {
+    key: 'command',
+    label: 'Command',
+    type: 'stringArray',
+    description: 'Command and arguments to execute when files matching the pattern are edited',
+    required: true,
+    placeholder: 'e.g., ["echo", "File edited"]'
+  },
+  {
+    key: 'environment',
+    label: 'Environment Variables',
+    type: 'keyValuePairs',
+    description: 'Environment variables for the hook command'
+  }
+];
+
+// Session Completed Hook Configuration Schema
+// For experimental.hook.session_completed array items
+export const sessionCompletedHookSchema: FieldSchema[] = [
+  {
+    key: 'command',
+    label: 'Command',
+    type: 'stringArray',
+    description: 'Command and arguments to execute when a session completes',
+    required: true,
+    placeholder: 'e.g., ["notify-send", "Session completed"]'
+  },
+  {
+    key: 'environment',
+    label: 'Environment Variables',
+    type: 'keyValuePairs',
+    description: 'Environment variables for the hook command'
+  }
+];

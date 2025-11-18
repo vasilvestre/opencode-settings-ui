@@ -6,12 +6,12 @@
   import ArrayOption from '$lib/components/ArrayOption.svelte';
   import ObjectOption from '$lib/components/ObjectOption.svelte';
   import GenericCrudEditor from '$lib/components/GenericCrudEditor.svelte';
-  import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema, mcpSchema, formatterSchema } from '$lib/crud-schemas';
+  import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema, mcpSchema, formatterSchema, fileEditedHookSchema, sessionCompletedHookSchema } from '$lib/crud-schemas';
   import { getAllOptions, getOptionsFromScope, getConfigPath, updateOption } from '$lib/config-api';
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
-  type Tab = 'mcp' | 'formatters' | 'agent' | 'provider' | 'command' | 'lsp' | 'permission' | 'keybinds' | 'general';
+  type Tab = 'mcp' | 'formatters' | 'agent' | 'provider' | 'command' | 'lsp' | 'permission' | 'keybinds' | 'experimental' | 'general';
 
   let allOptions = $state<ConfigOption[]>([]);
   let error = $state<string | null>(null);
@@ -65,9 +65,14 @@
   const lspOption = $derived(allOptions.find(opt => opt.path === 'lsp'));
   const permissionOption = $derived(allOptions.find(opt => opt.path === 'permission'));
   const keybindsOption = $derived(allOptions.find(opt => opt.path === 'keybinds'));
+  const experimentalOption = $derived(allOptions.find(opt => opt.path === 'experimental'));
+  
+  // Extract nested experimental options
+  const fileEditedHooksOption = $derived(allOptions.find(opt => opt.path === 'experimental.hook.file_edited'));
+  const sessionCompletedHooksOption = $derived(allOptions.find(opt => opt.path === 'experimental.hook.session_completed'));
   
   // General options: exclude top-level objects with CRUD editors and their nested paths
-  const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command', 'lsp', 'permission', 'keybinds'];
+  const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command', 'lsp', 'permission', 'keybinds', 'experimental'];
   const generalOptions = $derived(
     allOptions.filter(opt => {
       const topLevel = opt.path.split('.')[0];
@@ -179,6 +184,15 @@
     >
       <span class="tab-icon">⌨️</span>
       <span class="tab-label">Keybinds</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'experimental'}
+      onclick={() => switchTab('experimental')}
+      type="button"
+    >
+      <span class="tab-icon">🧪</span>
+      <span class="tab-label">Experimental</span>
     </button>
     <button 
       class="tab" 
@@ -299,6 +313,81 @@
             {/if}
           {/each}
         </div>
+      </div>
+    {:else if activeTab === 'experimental'}
+      <div class="experimental-tab">
+        <div class="tab-header">
+          <h2>🧪 Experimental Features</h2>
+          <p class="hint">Configure experimental features and hooks. These features may change in future versions.</p>
+        </div>
+
+        <!-- File Edited Hooks -->
+        <section class="experimental-section">
+          <h3>📝 File Edited Hooks</h3>
+          <p class="section-hint">Execute commands when specific files are edited (using glob patterns).</p>
+          <GenericCrudEditor
+            configKey="experimental.hook.file_edited"
+            scope={targetScope}
+            items={fileEditedHooksOption?.value as Record<string, unknown> ?? {}}
+            itemLabel="File Pattern Hook"
+            itemLabelPlural="File Pattern Hooks"
+            schema={fileEditedHookSchema}
+            icon="📝"
+            emptyMessage="No file edited hooks configured yet."
+            addButtonText="Add Hook"
+          />
+        </section>
+
+        <!-- Session Completed Hooks -->
+        <section class="experimental-section">
+          <h3>✅ Session Completed Hooks</h3>
+          <p class="section-hint">Execute commands when an OpenCode session completes.</p>
+          <div class="options-grid">
+            {#if sessionCompletedHooksOption}
+              <ArrayOption option={sessionCompletedHooksOption} scope={targetScope} />
+            {:else}
+              <p class="empty-hint">No session completed hooks configured.</p>
+            {/if}
+          </div>
+        </section>
+
+        <!-- Other Experimental Options -->
+        <section class="experimental-section">
+          <h3>⚙️ Other Settings</h3>
+          <div class="options-grid">
+            {#each allOptions.filter(opt => 
+              opt.path.startsWith('experimental.') && 
+              !opt.path.startsWith('experimental.hook.')
+            ) as option (option.path)}
+              <div class="option-wrapper" class:option-unset={!option.isSet}>
+                {#if !option.isSet}
+                  <span class="unset-badge" title="Not configured in {targetScope} scope">Available</span>
+                {/if}
+                {#if option.valueType === 'boolean'}
+                  <ToggleSwitch
+                    label={option.label}
+                    path={option.path}
+                    checked={option.value as boolean}
+                    disabled={loading}
+                    onToggle={async () => {
+                      try {
+                        const newValue = !(option.value as boolean);
+                        await updateOption(targetScope, option.path, newValue);
+                        await loadOptions();
+                      } catch (err) {
+                        error = err instanceof Error ? err.message : 'Failed to toggle option';
+                      }
+                    }}
+                  />
+                {:else if option.valueType === 'number'}
+                  <NumberOption {option} scope={targetScope} />
+                {:else if option.valueType === 'string'}
+                  <StringOption {option} scope={targetScope} />
+                {/if}
+              </div>
+            {/each}
+          </div>
+        </section>
       </div>
     {:else if activeTab === 'general'}
       <div class="options-grid">
@@ -628,6 +717,51 @@
     font-size: 0.9em;
   }
 
+  /* Experimental tab styling */
+  .experimental-tab {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+
+  .tab-header {
+    margin-bottom: 1rem;
+  }
+
+  .tab-header h2 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.75rem;
+  }
+
+  .experimental-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+    background: #f9f9f9;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+  }
+
+  .experimental-section h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    color: #333;
+  }
+
+  .section-hint {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #666;
+  }
+
+  .empty-hint {
+    padding: 1rem;
+    text-align: center;
+    color: #999;
+    font-style: italic;
+  }
+
   /* Unset options styling */
   .option-wrapper {
     position: relative;
@@ -751,6 +885,23 @@
     .unset-badge {
       background: #1e3a5f;
       color: #64b5f6;
+    }
+
+    .experimental-section {
+      background: #1e1e1e;
+      border-color: #444;
+    }
+
+    .experimental-section h3 {
+      color: #e0e0e0;
+    }
+
+    .section-hint {
+      color: #999;
+    }
+
+    .empty-hint {
+      color: #666;
     }
   }
 </style>
