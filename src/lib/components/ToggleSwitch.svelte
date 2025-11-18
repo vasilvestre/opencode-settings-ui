@@ -4,14 +4,14 @@
     path: string;
     checked: boolean;
     disabled?: boolean;
-    onToggle: () => void;
+    onToggle: () => void | Promise<void>;
   }
 
-  let { label, path, checked = $bindable(), disabled = false, onToggle }: Props = $props();
+  let { label, path, checked, disabled = false, onToggle }: Props = $props();
 
-  function handleClick() {
+  async function handleClick() {
     if (!disabled) {
-      onToggle();
+      await onToggle();
     }
   }
 </script>

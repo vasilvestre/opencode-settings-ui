@@ -469,11 +469,14 @@
                     disabled={loading}
                     onToggle={async () => {
                       try {
+                        loading = true;
                         const newValue = !(option.value as boolean);
                         await updateOption(targetScope, option.path, newValue);
                         await loadOptions();
                       } catch (err) {
                         error = err instanceof Error ? err.message : 'Failed to toggle option';
+                      } finally {
+                        loading = false;
                       }
                     }}
                   />
