@@ -70,7 +70,40 @@
     return normalized;
   }
 
-  const itemEntries = $derived(Object.entries(itemList));
+  // Sort object keys with priority fields first, then alphabetically
+  function sortItemFields(item: Record<string, unknown>): [string, unknown][] {
+    const priorityFields = ['enabled', 'disabled', 'disable', 'command', 'model', 'name', 'description'];
+    const entries = Object.entries(item);
+    
+    // Separate priority and other fields
+    const priority: [string, unknown][] = [];
+    const others: [string, unknown][] = [];
+    
+    for (const entry of entries) {
+      if (priorityFields.includes(entry[0])) {
+        priority.push(entry);
+      } else {
+        others.push(entry);
+      }
+    }
+    
+    // Sort priority fields by their order in priorityFields array
+    priority.sort(([a], [b]) => {
+      const aIdx = priorityFields.indexOf(a);
+      const bIdx = priorityFields.indexOf(b);
+      return aIdx - bIdx;
+    });
+    
+    // Sort other fields alphabetically
+    others.sort(([a], [b]) => a.localeCompare(b));
+    
+    return [...priority, ...others];
+  }
+
+  // Sort items alphabetically by ID
+  const itemEntries = $derived(
+    Object.entries(itemList).sort(([a], [b]) => a.localeCompare(b))
+  );
 
   // Initialize form data with default values from schema
   function initFormData() {
@@ -505,7 +538,7 @@
               </div>
             </div>
             <div class="item-details">
-              {#each Object.entries(item).slice(0, 3) as [key, value]}
+              {#each sortItemFields(item).slice(0, 3) as [key, value]}
                 <div class="detail-row">
                   <span class="detail-key">{key}:</span>
                   <span class="detail-value">
