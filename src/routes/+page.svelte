@@ -177,6 +177,7 @@
       <GenericCrudEditor
         configKey="mcp"
         scope={targetScope}
+        items={mcpOption?.value as Record<string, unknown> ?? {}}
         itemLabel="MCP Server"
         itemLabelPlural="MCP Servers"
         schema={mcpSchema}
@@ -189,6 +190,7 @@
       <GenericCrudEditor
         configKey="formatter"
         scope={targetScope}
+        items={formatterOption?.value as Record<string, unknown> ?? {}}
         itemLabel="Formatter"
         itemLabelPlural="Formatters"
         schema={formatterSchema}
