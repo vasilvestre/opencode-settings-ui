@@ -630,9 +630,9 @@ fn extract_fields_with_schema(
 ) -> Vec<ConfigOption> {
     let mut options = Vec::new();
     
-    // Get all top-level properties from schema
+    // Get all properties from current schema level
     if let Some(schema_obj) = schema.get("properties").and_then(|p| p.as_object()) {
-        for (key, _prop_schema) in schema_obj {
+        for (key, prop_schema) in schema_obj {
             let path = if prefix.is_empty() {
                 key.clone()
             } else {
@@ -677,12 +677,17 @@ fn extract_fields_with_schema(
                 is_set,
             });
             
-            // For objects that are set, recurse into them
-            if is_set {
-                if let Some(val) = config_value_opt {
-                    if val.is_object() {
-                        options.extend(extract_fields_with_schema(val, &path, inspector, schema, scope));
+            // Recurse into objects (both set and unset)
+            if value_type == ValueType::Object {
+                if is_set {
+                    // For set objects, recurse with actual config values
+                    if let Some(val) = config_value_opt {
+                        options.extend(extract_fields_with_schema(val, &path, inspector, prop_schema, scope));
                     }
+                } else {
+                    // For unset objects, recurse with empty config to extract schema properties
+                    let empty_config = Value::Object(serde_json::Map::new());
+                    options.extend(extract_fields_with_schema(&empty_config, &path, inspector, prop_schema, scope));
                 }
             }
         }
