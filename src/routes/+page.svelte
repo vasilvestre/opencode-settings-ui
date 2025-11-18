@@ -314,25 +314,21 @@
     {:else if activeTab === 'watcher'}
       <div class="simple-editor">
         <h2>👁️ File Watcher Configuration</h2>
-        <p class="hint">Configure which files and directories the file watcher should ignore. Uses glob patterns.</p>
+        <p class="hint">Configure file watcher settings.</p>
         
-        <div class="info-box">
-          <h3>ℹ️ About File Watching</h3>
-          <p>OpenCode watches files in your project for changes. You can specify patterns to ignore certain files or directories (e.g., <code>node_modules/**</code>, <code>*.log</code>).</p>
-          <p><strong>Common patterns:</strong></p>
-          <ul>
-            <li><code>node_modules/**</code> - Ignore all files in node_modules</li>
-            <li><code>*.log</code> - Ignore all log files</li>
-            <li><code>.git/**</code> - Ignore git directory</li>
-            <li><code>dist/**</code> - Ignore build output directory</li>
-          </ul>
+        <div class="warning-box">
+          <span class="warning-icon">⚠️</span>
+          <div class="warning-content">
+            <strong>Note:</strong> The <code>watcher</code> configuration is not officially documented.
+            <p style="margin-top: 0.5rem;">This setting appears in the OpenCode schema but its exact behavior is not documented. Use with caution and test thoroughly.</p>
+          </div>
         </div>
 
         <div class="options-grid">
           {#if watcherIgnoreOption}
             <ArrayOption option={watcherIgnoreOption} scope={targetScope} />
           {:else}
-            <p class="empty-hint">No ignore patterns configured. All files will be watched.</p>
+            <p class="empty-hint">No watcher configuration set.</p>
           {/if}
         </div>
       </div>
