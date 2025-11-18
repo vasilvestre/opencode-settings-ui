@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import ToggleSwitch from '$lib/components/ToggleSwitch.svelte';
+  import StringOption from '$lib/components/StringOption.svelte';
   import NonBooleanOption from '$lib/components/NonBooleanOption.svelte';
   import { getBooleanOptions, getAllOptions, toggleOption } from '$lib/config-api';
   import type { BooleanOption, ConfigOption } from '$lib/types';
@@ -308,7 +309,26 @@
                   {/each}
                 {:else}
                   {#each group.allOptions as option (option.path)}
-                    <NonBooleanOption {option} />
+                    {#if option.valueType === 'string'}
+                      <StringOption {option} scope={targetScope} />
+                    {:else if option.valueType === 'boolean'}
+                      <ToggleSwitch
+                        label={option.label}
+                        path={option.path}
+                        checked={option.value as boolean}
+                        disabled={loading}
+                        onToggle={() => {
+                          const boolOption: BooleanOption = {
+                            path: option.path,
+                            label: option.label,
+                            value: option.value as boolean
+                          };
+                          handleToggle(boolOption);
+                        }}
+                      />
+                    {:else}
+                      <NonBooleanOption {option} />
+                    {/if}
                   {/each}
                 {/if}
               </div>
