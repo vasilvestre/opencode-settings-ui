@@ -7,7 +7,7 @@
   import ObjectOption from '$lib/components/ObjectOption.svelte';
   import GenericCrudEditor from '$lib/components/GenericCrudEditor.svelte';
   import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema, mcpSchema, formatterSchema } from '$lib/crud-schemas';
-  import { getAllOptions, getOptionsFromScope, getConfigPath } from '$lib/config-api';
+  import { getAllOptions, getOptionsFromScope, getConfigPath, updateOption } from '$lib/config-api';
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
@@ -322,8 +322,15 @@
                 checked={option.value as boolean}
                 disabled={loading}
                 onToggle={async () => {
-                  // Reload to reflect changes
-                  await loadOptions();
+                  try {
+                    // Toggle the value
+                    const newValue = !(option.value as boolean);
+                    await updateOption(targetScope, option.path, newValue);
+                    // Reload to reflect changes
+                    await loadOptions();
+                  } catch (err) {
+                    error = err instanceof Error ? err.message : 'Failed to toggle option';
+                  }
                 }}
               />
             {:else}

@@ -647,14 +647,23 @@ fn extract_fields_with_schema(
             let validation = inspector.get_constraints(&path);
             let description = inspector.get_description(schema, &path);
             
-            // If set, use actual value; otherwise use a default/null value
+            // If set, use actual value; otherwise use a default value based on schema type
             let (config_value, value_type) = if let Some(val) = config_value_opt {
                 let cv = ConfigValue::from_json(val);
                 let vt = cv.value_type();
                 (cv, vt)
             } else {
-                // Not set - use schema default or null
-                (ConfigValue::Null, ValueType::Null)
+                // Not set - use schema type to create an appropriate default
+                let schema_type = inspector.get_value_type(&path).unwrap_or(ValueType::Null);
+                let default_value = match schema_type {
+                    ValueType::Boolean => ConfigValue::Boolean(false),
+                    ValueType::String => ConfigValue::String(String::new()),
+                    ValueType::Number => ConfigValue::Number(0.0),
+                    ValueType::Object => ConfigValue::Object(serde_json::Map::new()),
+                    ValueType::Array => ConfigValue::Array(Vec::new()),
+                    ValueType::Null => ConfigValue::Null,
+                };
+                (default_value, schema_type)
             };
             
             options.push(ConfigOption {
