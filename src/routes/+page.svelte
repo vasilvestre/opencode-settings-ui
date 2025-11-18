@@ -5,10 +5,8 @@
   import NumberOption from '$lib/components/NumberOption.svelte';
   import ArrayOption from '$lib/components/ArrayOption.svelte';
   import ObjectOption from '$lib/components/ObjectOption.svelte';
-  import McpServerEditor from '$lib/components/McpServerEditor.svelte';
-  import FormatterEditor from '$lib/components/FormatterEditor.svelte';
   import GenericCrudEditor from '$lib/components/GenericCrudEditor.svelte';
-  import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema } from '$lib/crud-schemas';
+  import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema, mcpSchema, formatterSchema } from '$lib/crud-schemas';
   import { getAllOptions } from '$lib/config-api';
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
@@ -176,29 +174,29 @@
     {#if loading}
       <div class="loading">Loading configuration options...</div>
     {:else if activeTab === 'mcp'}
-      {#if mcpOption}
-        <McpServerEditor 
-          scope={targetScope} 
-          mcpServers={mcpOption.value as Record<string, unknown>}
-        />
-      {:else}
-        <div class="empty-state">
-          <p>No MCP configuration found</p>
-          <p class="hint">MCP servers will appear here once configured</p>
-        </div>
-      {/if}
+      <GenericCrudEditor
+        configKey="mcp"
+        scope={targetScope}
+        itemLabel="MCP Server"
+        itemLabelPlural="MCP Servers"
+        schema={mcpSchema}
+        icon="🔌"
+        emptyMessage="No MCP servers configured yet."
+        addButtonText="Add Server"
+        enabledField="enabled"
+      />
     {:else if activeTab === 'formatters'}
-      {#if formatterOption}
-        <FormatterEditor 
-          scope={targetScope} 
-          formatters={formatterOption.value as Record<string, unknown>}
-        />
-      {:else}
-        <div class="empty-state">
-          <p>No formatter configuration found</p>
-          <p class="hint">Code formatters will appear here once configured</p>
-        </div>
-      {/if}
+      <GenericCrudEditor
+        configKey="formatter"
+        scope={targetScope}
+        itemLabel="Formatter"
+        itemLabelPlural="Formatters"
+        schema={formatterSchema}
+        icon="✨"
+        emptyMessage="No formatters configured yet."
+        addButtonText="Add Formatter"
+        enabledField="disabled"
+      />
     {:else if activeTab === 'agent'}
       <GenericCrudEditor
         configKey="agent"

@@ -288,3 +288,68 @@ export const toolsSchema: FieldSchema[] = [
     required: true
   }
 ];
+
+// MCP Server Configuration Schema
+export const mcpSchema: FieldSchema[] = [
+  {
+    key: 'command',
+    label: 'Command',
+    type: 'stringArray',
+    description: 'Command and arguments to start the MCP server',
+    required: true,
+    placeholder: 'e.g., ["npx", "-y", "@modelcontextprotocol/server-filesystem"]'
+  },
+  {
+    key: 'environment',
+    label: 'Environment Variables',
+    type: 'keyValuePairs',
+    description: 'Environment variables for the MCP server process'
+  },
+  {
+    key: 'enabled',
+    label: 'Enabled',
+    type: 'boolean',
+    description: 'Enable this MCP server on startup',
+    defaultValue: true
+  },
+  {
+    key: 'timeout',
+    label: 'Timeout (ms)',
+    type: 'number',
+    description: 'Connection timeout in milliseconds',
+    placeholder: '5000',
+    min: 1
+  }
+];
+
+// Formatter Configuration Schema
+export const formatterSchema: FieldSchema[] = [
+  {
+    key: 'command',
+    label: 'Command',
+    type: 'stringArray',
+    description: 'Command and arguments to run the formatter',
+    required: true,
+    placeholder: 'e.g., ["prettier", "--write"]'
+  },
+  {
+    key: 'extensions',
+    label: 'File Extensions',
+    type: 'stringArray',
+    description: 'File extensions this formatter handles (e.g., .ts, .js)',
+    placeholder: '.js'
+  },
+  {
+    key: 'environment',
+    label: 'Environment Variables',
+    type: 'keyValuePairs',
+    description: 'Environment variables for the formatter process'
+  },
+  {
+    key: 'disabled',
+    label: 'Disabled',
+    type: 'boolean',
+    description: 'Disable this formatter',
+    defaultValue: false
+  }
+];
