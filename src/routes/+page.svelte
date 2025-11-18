@@ -24,7 +24,8 @@
   }
 
   async function handleToggle(option: BooleanOption) {
-    const newValue = !option.value;
+    const currentValue = option.value;
+    const newValue = !currentValue;
     
     // Track pending change
     pendingChanges.set(option.path, newValue);
@@ -38,7 +39,7 @@
     }
     
     try {
-      await toggleOption(targetScope, option.path, !newValue);
+      await toggleOption(targetScope, option.path, currentValue);
       // Remove from pending after successful save
       pendingChanges.delete(option.path);
       pendingChanges = pendingChanges;
@@ -46,7 +47,7 @@
       error = err instanceof Error ? err.message : String(err);
       // Revert on error
       if (idx !== -1) {
-        options[idx].value = !newValue;
+        options[idx].value = currentValue;
         options = options;
       }
       pendingChanges.delete(option.path);
