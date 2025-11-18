@@ -67,6 +67,18 @@
 
   let hasChanges = $derived(pendingChanges.size > 0);
 
+  // Track collapsed state for each group
+  let collapsedGroups = $state<Set<string>>(new Set());
+
+  function toggleCollapse(groupTitle: string) {
+    if (collapsedGroups.has(groupTitle)) {
+      collapsedGroups.delete(groupTitle);
+    } else {
+      collapsedGroups.add(groupTitle);
+    }
+    collapsedGroups = collapsedGroups; // Trigger reactivity
+  }
+
   // Group options by category
   interface OptionGroup {
     title: string;
@@ -177,22 +189,36 @@
     {:else}
       <div class="groups-container">
         {#each groupedOptions as group (group.title)}
-          <div class="option-group">
-            <div class="group-header">
-              <h3>{group.title}</h3>
-              <p class="group-description">{group.description}</p>
-            </div>
-            <div class="options-grid">
-              {#each group.options as option (option.path)}
-                <ToggleSwitch
-                  label={option.label}
-                  path={option.path}
-                  checked={option.value}
-                  disabled={loading}
-                  onToggle={() => handleToggle(option)}
-                />
-              {/each}
-            </div>
+          {@const isCollapsed = collapsedGroups.has(group.title)}
+          <div class="option-group" class:collapsed={isCollapsed}>
+            <button 
+              class="group-header" 
+              onclick={() => toggleCollapse(group.title)}
+              type="button"
+            >
+              <div class="header-content">
+                <h3>{group.title}</h3>
+                <p class="group-description">{group.description}</p>
+              </div>
+              <div class="collapse-icon" class:rotated={isCollapsed}>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </button>
+            {#if !isCollapsed}
+              <div class="options-grid">
+                {#each group.options as option (option.path)}
+                  <ToggleSwitch
+                    label={option.label}
+                    path={option.path}
+                    checked={option.value}
+                    disabled={loading}
+                    onToggle={() => handleToggle(option)}
+                  />
+                {/each}
+              </div>
+            {/if}
           </div>
         {/each}
       </div>
@@ -394,42 +420,100 @@
   }
 
   .groups-container {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.25rem;
+    align-items: start;
   }
 
   .option-group {
     background: white;
     border-radius: 8px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    padding: 1.5rem;
     border: 1px solid #e0e0e0;
+    transition: all 0.2s ease;
+    height: fit-content;
+  }
+
+  .option-group.collapsed {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   }
 
   .group-header {
-    margin-bottom: 1rem;
-    padding-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem;
+    background: none;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
     border-bottom: 2px solid #f0f0f0;
+  }
+
+  .group-header:hover {
+    background-color: #f8f8f8;
+  }
+
+  .option-group.collapsed .group-header {
+    border-bottom: none;
+  }
+
+  .header-content {
+    flex: 1;
   }
 
   .group-header h3 {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.125rem;
     color: #1a1a1a;
     font-weight: 600;
   }
 
   .group-description {
     margin: 0.25rem 0 0 0;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     color: #666;
+    line-height: 1.4;
+  }
+
+  .collapse-icon {
+    flex-shrink: 0;
+    color: #666;
+    transition: transform 0.3s ease;
+  }
+
+  .collapse-icon.rotated {
+    transform: rotate(-90deg);
   }
 
   .options-grid {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    padding: 1rem 1.25rem 1.25rem;
+  }
+
+  /* Responsive breakpoints */
+  @media (min-width: 768px) {
+    .groups-container {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .groups-container {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (min-width: 1600px) {
+    .groups-container {
+      grid-template-columns: repeat(4, 1fr);
+    }
   }
 
   footer {
@@ -506,8 +590,16 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
 
+    .option-group.collapsed {
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    }
+
     .group-header {
       border-bottom-color: #444;
+    }
+
+    .group-header:hover {
+      background-color: #333;
     }
 
     .group-header h3 {
@@ -515,6 +607,10 @@
     }
 
     .group-description {
+      color: #999;
+    }
+
+    .collapse-icon {
       color: #999;
     }
 
