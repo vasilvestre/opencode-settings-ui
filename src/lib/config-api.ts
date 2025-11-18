@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { BooleanOption, ValidationResult } from './types';
+import type { BooleanOption, ConfigOption, ValidationResult } from './types';
 
 /**
  * Configuration scope indicating where a config file is located
@@ -72,6 +72,13 @@ export class ConfigAPI {
   }
 
   /**
+   * Get all configuration options (all types) from the merged configuration
+   */
+  static async getAllOptions(): Promise<ConfigOption[]> {
+    return invoke<ConfigOption[]>('get_all_options');
+  }
+
+  /**
    * Toggle a boolean option in the configuration
    */
   static async toggleOption(
@@ -111,6 +118,7 @@ export const getConfigSources = () => ConfigAPI.getSources();
 export const getConfigPath = (scope: ConfigScope) => ConfigAPI.getPath(scope);
 export const configExists = (scope: ConfigScope) => ConfigAPI.exists(scope);
 export const getBooleanOptions = () => ConfigAPI.getBooleanOptions();
+export const getAllOptions = () => ConfigAPI.getAllOptions();
 export const toggleOption = (scope: ConfigScope, path: string, currentValue: boolean) =>
   ConfigAPI.toggleOption(scope, path, currentValue);
 export const validateConfiguration = (config: Record<string, unknown>) =>

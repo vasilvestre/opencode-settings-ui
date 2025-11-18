@@ -83,6 +83,17 @@ fn get_boolean_options() -> Result<Vec<BooleanOption>, String> {
     Ok(options)
 }
 
+/// Get all configuration options (all types) from the merged configuration
+#[tauri::command]
+fn get_all_options() -> Result<Vec<ConfigOption>, String> {
+    let merged = get_config_manager()
+        .load_merged_config()
+        .map_err(|e| e.to_string())?;
+    
+    let options = extract_all_fields(&merged, "");
+    Ok(options)
+}
+
 /// Toggle a boolean option in the configuration
 #[tauri::command]
 fn toggle_option(scope: String, path: String, current_value: bool) -> Result<(), String> {
@@ -138,6 +149,25 @@ struct BooleanOption {
 }
 
 #[derive(serde::Serialize)]
+#[serde(tag = "type", content = "value")]
+enum ConfigValue {
+    Boolean(bool),
+    String(String),
+    Number(f64),
+    Array(Vec<Value>),
+    Object(serde_json::Map<String, Value>),
+    Null,
+}
+
+#[derive(serde::Serialize)]
+struct ConfigOption {
+    path: String,
+    #[serde(flatten)]
+    value: ConfigValue,
+    label: String,
+}
+
+#[derive(serde::Serialize)]
 struct ValidationResult {
     valid: bool,
     errors: Vec<String>,
@@ -174,6 +204,42 @@ fn extract_boolean_fields(value: &Value, prefix: &str) -> Vec<BooleanOption> {
                 // Recurse into nested objects
                 options.extend(extract_boolean_fields(val, &path));
             }
+        }
+    }
+    
+    options
+}
+
+/// Extract all fields from a JSON value recursively
+fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
+    let mut options = Vec::new();
+    
+    if let Some(obj) = value.as_object() {
+        for (key, val) in obj {
+            let path = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{}.{}", prefix, key)
+            };
+            
+            let config_value = match val {
+                Value::Bool(b) => ConfigValue::Boolean(*b),
+                Value::String(s) => ConfigValue::String(s.clone()),
+                Value::Number(n) => ConfigValue::Number(n.as_f64().unwrap_or(0.0)),
+                Value::Array(arr) => ConfigValue::Array(arr.clone()),
+                Value::Object(_) => {
+                    // For objects, recurse into them
+                    options.extend(extract_all_fields(val, &path));
+                    continue; // Skip adding the parent object itself
+                }
+                Value::Null => ConfigValue::Null,
+            };
+            
+            options.push(ConfigOption {
+                path: path.clone(),
+                value: config_value,
+                label: path_to_label(&path),
+            });
         }
     }
     
@@ -319,6 +385,7 @@ pub fn run() {
             get_config_path,
             config_scope_exists,
             get_boolean_options,
+            get_all_options,
             toggle_option,
             validate_configuration,
             schema::get_config_schema,

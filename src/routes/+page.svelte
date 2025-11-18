@@ -1,26 +1,38 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import ToggleSwitch from '$lib/components/ToggleSwitch.svelte';
-  import { getBooleanOptions, toggleOption } from '$lib/config-api';
-  import type { BooleanOption } from '$lib/types';
+  import NonBooleanOption from '$lib/components/NonBooleanOption.svelte';
+  import { getBooleanOptions, getAllOptions, toggleOption } from '$lib/config-api';
+  import type { BooleanOption, ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
   let options = $state<BooleanOption[]>([]);
+  let allOptions = $state<ConfigOption[]>([]);
   let error = $state<string | null>(null);
   let loading = $state(false);
   let targetScope = $state<ConfigScope>('global');
   let pendingChanges = $state<Map<string, boolean>>(new Map());
+  let viewMode = $state<'boolean' | 'all'>('boolean');
 
   async function loadOptions() {
     loading = true;
     error = null;
     try {
-      options = await getBooleanOptions();
+      if (viewMode === 'boolean') {
+        options = await getBooleanOptions();
+      } else {
+        allOptions = await getAllOptions();
+      }
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
       loading = false;
     }
+  }
+
+  async function switchViewMode(mode: 'boolean' | 'all') {
+    viewMode = mode;
+    await loadOptions();
   }
 
   async function handleToggle(option: BooleanOption) {
@@ -84,7 +96,8 @@
   interface OptionGroup {
     title: string;
     description: string;
-    options: BooleanOption[];
+    booleanOptions: BooleanOption[];
+    allOptions: ConfigOption[];
   }
 
   let groupedOptions = $derived.by(() => {
@@ -92,56 +105,71 @@
       general: {
         title: 'General Settings',
         description: 'Core application behavior',
-        options: []
+        booleanOptions: [],
+        allOptions: []
       },
       sharing: {
         title: 'Sharing & Updates',
         description: 'Auto-sharing and update preferences',
-        options: []
+        booleanOptions: [],
+        allOptions: []
       },
       mcp: {
         title: 'MCP (Model Context Protocol)',
         description: 'MCP server and integration settings',
-        options: []
+        booleanOptions: [],
+        allOptions: []
       },
       tools: {
         title: 'Tools & Integrations',
         description: 'External tools and formatters',
-        options: []
+        booleanOptions: [],
+        allOptions: []
       },
       experimental: {
         title: 'Experimental Features',
         description: 'Beta and experimental functionality',
-        options: []
+        booleanOptions: [],
+        allOptions: []
       },
       other: {
         title: 'Other Settings',
         description: 'Additional configuration options',
-        options: []
+        booleanOptions: [],
+        allOptions: []
       }
     };
 
-    // Categorize options based on path
-    options.forEach(option => {
-      const path = option.path.toLowerCase();
+    function categorizeByPath(path: string): keyof typeof groups {
+      const lowerPath = path.toLowerCase();
       
-      if (path.includes('mcp')) {
-        groups.mcp.options.push(option);
-      } else if (path.includes('share') || path.includes('autoupdate')) {
-        groups.sharing.options.push(option);
-      } else if (path.includes('formatter') || path.includes('tool') || path.includes('lsp')) {
-        groups.tools.options.push(option);
-      } else if (path.includes('experimental')) {
-        groups.experimental.options.push(option);
-      } else if (path === 'snapshot' || path === 'autoshare' || path === 'autoupdate') {
-        groups.sharing.options.push(option);
-      } else {
-        groups.other.options.push(option);
-      }
-    });
+      if (lowerPath.includes('mcp')) return 'mcp';
+      if (lowerPath.includes('share') || lowerPath.includes('autoupdate')) return 'sharing';
+      if (lowerPath.includes('formatter') || lowerPath.includes('tool') || lowerPath.includes('lsp')) return 'tools';
+      if (lowerPath.includes('experimental')) return 'experimental';
+      if (lowerPath === 'snapshot' || lowerPath === 'autoshare' || lowerPath === 'autoupdate') return 'sharing';
+      return 'other';
+    }
+
+    // Categorize options based on current view mode
+    if (viewMode === 'boolean') {
+      options.forEach(option => {
+        const category = categorizeByPath(option.path);
+        groups[category].booleanOptions.push(option);
+      });
+    } else {
+      allOptions.forEach(option => {
+        const category = categorizeByPath(option.path);
+        groups[category].allOptions.push(option);
+      });
+    }
 
     // Return only groups that have options
-    return Object.values(groups).filter(group => group.options.length > 0);
+    return Object.values(groups).filter(group => 
+      viewMode === 'boolean' 
+        ? group.booleanOptions.length > 0 
+        : group.allOptions.length > 0
+    );
   });
 </script>
 
@@ -165,6 +193,25 @@
         <option value="global">Global (~/.config/opencode/opencode.json)</option>
         <option value="project">Project (./opencode.json)</option>
       </select>
+    </div>
+
+    <div class="view-mode-toggle">
+      <button 
+        class="view-mode-btn" 
+        class:active={viewMode === 'boolean'}
+        onclick={() => switchViewMode('boolean')}
+        disabled={loading}
+      >
+        Toggles Only
+      </button>
+      <button 
+        class="view-mode-btn" 
+        class:active={viewMode === 'all'}
+        onclick={() => switchViewMode('all')}
+        disabled={loading}
+      >
+        All Options
+      </button>
     </div>
     
     <button class="reload-btn" onclick={loadOptions} disabled={loading}>
@@ -209,15 +256,21 @@
             </button>
             {#if !isCollapsed}
               <div class="options-grid">
-                {#each group.options as option (option.path)}
-                  <ToggleSwitch
-                    label={option.label}
-                    path={option.path}
-                    checked={option.value}
-                    disabled={loading}
-                    onToggle={() => handleToggle(option)}
-                  />
-                {/each}
+                {#if viewMode === 'boolean'}
+                  {#each group.booleanOptions as option (option.path)}
+                    <ToggleSwitch
+                      label={option.label}
+                      path={option.path}
+                      checked={option.value}
+                      disabled={loading}
+                      onToggle={() => handleToggle(option)}
+                    />
+                  {/each}
+                {:else}
+                  {#each group.allOptions as option (option.path)}
+                    <NonBooleanOption {option} />
+                  {/each}
+                {/if}
               </div>
             {/if}
           </div>
@@ -331,6 +384,42 @@
   }
 
   .scope-selector select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .view-mode-toggle {
+    display: flex;
+    gap: 0.25rem;
+    background: #f0f0f0;
+    padding: 0.25rem;
+    border-radius: 6px;
+  }
+
+  .view-mode-btn {
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: #666;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s;
+    font-size: 0.9rem;
+  }
+
+  .view-mode-btn:hover:not(:disabled) {
+    background: #e0e0e0;
+    color: #333;
+  }
+
+  .view-mode-btn.active {
+    background: white;
+    color: #396cd8;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .view-mode-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
@@ -573,6 +662,25 @@
       background: #1e1e1e;
       border-color: #444;
       color: #e0e0e0;
+    }
+
+    .view-mode-toggle {
+      background: #1e1e1e;
+    }
+
+    .view-mode-btn {
+      color: #aaa;
+    }
+
+    .view-mode-btn:hover:not(:disabled) {
+      background: #333;
+      color: #e0e0e0;
+    }
+
+    .view-mode-btn.active {
+      background: #444;
+      color: #6c9eff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
     }
 
     .empty {
