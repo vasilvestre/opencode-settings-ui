@@ -737,52 +737,6 @@ fn extract_fields_with_schema(
     options
 }
 
-/// Extract all fields from a JSON value recursively (legacy, for backward compatibility)
-fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
-    let mut options = Vec::new();
-    
-    if let Some(obj) = value.as_object() {
-        for (key, val) in obj {
-            let path = if prefix.is_empty() {
-                key.clone()
-            } else {
-                format!("{}.{}", prefix, key)
-            };
-            
-            let config_value = ConfigValue::from_json(val);
-            let value_type = config_value.value_type();
-            
-            // For objects, recurse into them but also include the object itself
-            if val.is_object() {
-                options.push(ConfigOption {
-                    path: path.clone(),
-                    label: path_to_label(&path),
-                    value: config_value,
-                    value_type,
-                    description: String::new(),
-                    source: ConfigScope::Global,
-                    validation: ValidationConstraints::default(),
-                    is_set: true,
-                });
-                options.extend(extract_all_fields(val, &path));
-            } else {
-                options.push(ConfigOption {
-                    path: path.clone(),
-                    label: path_to_label(&path),
-                    value: config_value,
-                    value_type,
-                    description: String::new(),
-                    source: ConfigScope::Global,
-                    validation: ValidationConstraints::default(),
-                    is_set: true,
-                });
-            }
-        }
-    }
-    
-    options
-}
-
 /// Convert a full path to a human-readable label
 /// Smart labeling based on context:
 /// - "mcp.deepwiki.enabled" -> "Deepwiki" (MCP plugin name)
