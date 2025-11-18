@@ -1,12 +1,13 @@
 <script lang="ts">
   interface Props {
     label: string;
+    path: string;
     checked: boolean;
     disabled?: boolean;
     onToggle: () => void;
   }
 
-  let { label, checked = $bindable(), disabled = false, onToggle }: Props = $props();
+  let { label, path, checked = $bindable(), disabled = false, onToggle }: Props = $props();
 
   function handleClick() {
     if (!disabled) {
@@ -22,7 +23,11 @@
   onclick={handleClick}
   {disabled}
 >
-  <span class="label">{label}</span>
+  <div class="label-section">
+    <span class="label">{label}</span>
+    <span class="path">{path}</span>
+    <span class="status" class:enabled={checked}>{checked ? 'Enabled' : 'Disabled'}</span>
+  </div>
   <div class="toggle-switch" class:checked>
     <div class="toggle-thumb"></div>
   </div>
@@ -53,10 +58,33 @@
     cursor: not-allowed;
   }
 
+  .label-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+
   .label {
-    font-size: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+
+  .path {
+    font-size: 12px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    color: #666;
+  }
+
+  .status {
+    font-size: 13px;
     font-weight: 500;
-    color: #333;
+    color: #999;
+  }
+
+  .status.enabled {
+    color: #4caf50;
   }
 
   .toggle-switch {
@@ -86,5 +114,36 @@
 
   .toggle-switch.checked .toggle-thumb {
     transform: translateX(20px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .toggle-row {
+      border-color: #444;
+    }
+
+    .toggle-row:hover:not(.disabled) {
+      background: #333;
+      border-color: #555;
+    }
+
+    .label {
+      color: #e0e0e0;
+    }
+
+    .path {
+      color: #999;
+    }
+
+    .status {
+      color: #666;
+    }
+
+    .status.enabled {
+      color: #66bb6a;
+    }
+
+    .toggle-switch {
+      background: #555;
+    }
   }
 </style>

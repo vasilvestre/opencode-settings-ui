@@ -114,6 +114,7 @@
         {#each options as option (option.path)}
           <ToggleSwitch
             label={option.label}
+            path={option.path}
             checked={option.value}
             disabled={loading}
             onToggle={() => handleToggle(option)}
