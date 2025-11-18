@@ -4,6 +4,7 @@
   import StringOption from '$lib/components/StringOption.svelte';
   import NumberOption from '$lib/components/NumberOption.svelte';
   import ArrayOption from '$lib/components/ArrayOption.svelte';
+  import ObjectOption from '$lib/components/ObjectOption.svelte';
   import NonBooleanOption from '$lib/components/NonBooleanOption.svelte';
   import { getBooleanOptions, getAllOptions, toggleOption } from '$lib/config-api';
   import type { BooleanOption, ConfigOption } from '$lib/types';
@@ -317,6 +318,8 @@
                       <NumberOption {option} scope={targetScope} />
                     {:else if option.valueType === 'array'}
                       <ArrayOption {option} scope={targetScope} />
+                    {:else if option.valueType === 'object'}
+                      <ObjectOption {option} scope={targetScope} />
                     {:else if option.valueType === 'boolean'}
                       <ToggleSwitch
                         label={option.label}
