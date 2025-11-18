@@ -90,6 +90,31 @@ export class ConfigAPI {
   }
 
   /**
+   * Update a single option value in the configuration
+   */
+  static async updateOption(
+    scope: ConfigScope,
+    path: string,
+    value: unknown
+  ): Promise<void> {
+    return invoke<void>('update_option', { scope, path, value });
+  }
+
+  /**
+   * Get validation constraints for a specific option path
+   */
+  static async getValidationConstraints(path: string): Promise<import('./types').ValidationConstraints> {
+    return invoke<import('./types').ValidationConstraints>('get_validation_constraints', { path });
+  }
+
+  /**
+   * Validate a single option value against its constraints
+   */
+  static async validateOptionValue(path: string, value: unknown): Promise<ValidationResult> {
+    return invoke<ValidationResult>('validate_option_value', { path, value });
+  }
+
+  /**
    * Validate configuration against schema
    */
   static async validateConfiguration(config: Record<string, unknown>): Promise<ValidationResult> {
@@ -121,5 +146,11 @@ export const getBooleanOptions = () => ConfigAPI.getBooleanOptions();
 export const getAllOptions = () => ConfigAPI.getAllOptions();
 export const toggleOption = (scope: ConfigScope, path: string, currentValue: boolean) =>
   ConfigAPI.toggleOption(scope, path, currentValue);
+export const updateOption = (scope: ConfigScope, path: string, value: unknown) =>
+  ConfigAPI.updateOption(scope, path, value);
+export const getValidationConstraints = (path: string) =>
+  ConfigAPI.getValidationConstraints(path);
+export const validateOptionValue = (path: string, value: unknown) =>
+  ConfigAPI.validateOptionValue(path, value);
 export const validateConfiguration = (config: Record<string, unknown>) =>
   ConfigAPI.validateConfiguration(config);

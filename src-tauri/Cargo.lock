@@ -2496,6 +2496,7 @@ name = "opencode-settings-ui"
 version = "0.1.0"
 dependencies = [
  "dirs 5.0.1",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",

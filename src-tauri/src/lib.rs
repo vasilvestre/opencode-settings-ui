@@ -1,8 +1,10 @@
 mod config;
 mod schema;
+mod schema_inspector;
 
 use config::{ConfigManager, ConfigScope};
 use schema::SchemaManager;
+use schema_inspector::SchemaInspector;
 use serde_json::Value;
 use tauri::Manager;
 
@@ -85,12 +87,17 @@ fn get_boolean_options() -> Result<Vec<BooleanOption>, String> {
 
 /// Get all configuration options (all types) from the merged configuration
 #[tauri::command]
-fn get_all_options() -> Result<Vec<ConfigOption>, String> {
+async fn get_all_options(
+    state: tauri::State<'_, SchemaManager>,
+) -> Result<Vec<ConfigOption>, String> {
     let merged = get_config_manager()
         .load_merged_config()
         .map_err(|e| e.to_string())?;
     
-    let options = extract_all_fields(&merged, "");
+    let schema = state.get_schema().await;
+    let inspector = SchemaInspector::new(&schema);
+    
+    let options = extract_all_fields_with_metadata(&merged, "", &inspector, &schema);
     Ok(options)
 }
 
@@ -107,6 +114,58 @@ fn toggle_option(scope: String, path: String, current_value: bool) -> Result<(),
     
     // Set the new value at the given path
     set_value_at_path(&mut config, &path, Value::Bool(!current_value))
+        .map_err(|e| e.to_string())?;
+    
+    // Save the updated config
+    get_config_manager()
+        .save_scope(config_scope, &config)
+        .map_err(|e| e.to_string())
+}
+
+/// Get validation constraints for a specific option path
+#[tauri::command]
+async fn get_validation_constraints(
+    path: String,
+    state: tauri::State<'_, SchemaManager>,
+) -> Result<ValidationConstraints, String> {
+    let schema = state.get_schema().await;
+    let inspector = SchemaInspector::new(&schema);
+    
+    Ok(inspector.get_constraints(&path))
+}
+
+/// Validate a single option value against its constraints
+#[tauri::command]
+async fn validate_option_value(
+    path: String,
+    value: Value,
+    state: tauri::State<'_, SchemaManager>,
+) -> Result<ValidationResult, String> {
+    let schema = state.get_schema().await;
+    let inspector = SchemaInspector::new(&schema);
+    
+    let constraints = inspector.get_constraints(&path);
+    let errors = validate_value_against_constraints(&path, &value, &constraints);
+    
+    Ok(ValidationResult {
+        is_valid: errors.is_empty(),
+        errors,
+    })
+}
+
+/// Update a single option value in the configuration
+#[tauri::command]
+fn update_option(scope: String, path: String, value: Value) -> Result<(), String> {
+    let config_scope = parse_scope(&scope)?;
+    
+    // Load the current scope config
+    let mut config = get_config_manager()
+        .load_scope(config_scope)
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+    
+    // Set the new value at the given path
+    set_value_at_path(&mut config, &path, value)
         .map_err(|e| e.to_string())?;
     
     // Save the updated config
@@ -340,7 +399,60 @@ fn extract_boolean_fields(value: &Value, prefix: &str) -> Vec<BooleanOption> {
     options
 }
 
-/// Extract all fields from a JSON value recursively
+/// Extract all fields from a JSON value recursively with schema metadata
+fn extract_all_fields_with_metadata(
+    value: &Value,
+    prefix: &str,
+    inspector: &SchemaInspector,
+    schema: &Value,
+) -> Vec<ConfigOption> {
+    let mut options = Vec::new();
+    
+    if let Some(obj) = value.as_object() {
+        for (key, val) in obj {
+            let path = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{}.{}", prefix, key)
+            };
+            
+            let config_value = ConfigValue::from_json(val);
+            let value_type = config_value.value_type();
+            
+            // Get metadata from schema
+            let validation = inspector.get_constraints(&path);
+            let description = inspector.get_description(schema, &path);
+            
+            // For objects, recurse into them but also include the object itself
+            if val.is_object() {
+                options.push(ConfigOption {
+                    path: path.clone(),
+                    label: path_to_label(&path),
+                    value: config_value,
+                    value_type,
+                    description,
+                    source: ConfigScope::Global, // TODO: Track actual source from merger
+                    validation,
+                });
+                options.extend(extract_all_fields_with_metadata(val, &path, inspector, schema));
+            } else {
+                options.push(ConfigOption {
+                    path: path.clone(),
+                    label: path_to_label(&path),
+                    value: config_value,
+                    value_type,
+                    description,
+                    source: ConfigScope::Global, // TODO: Track actual source from merger
+                    validation,
+                });
+            }
+        }
+    }
+    
+    options
+}
+
+/// Extract all fields from a JSON value recursively (legacy, for backward compatibility)
 fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
     let mut options = Vec::new();
     
@@ -362,8 +474,8 @@ fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
                     label: path_to_label(&path),
                     value: config_value,
                     value_type,
-                    description: String::new(),  // TODO: Get from schema
-                    source: ConfigScope::Global, // TODO: Track actual source
+                    description: String::new(),
+                    source: ConfigScope::Global,
                     validation: ValidationConstraints::default(),
                 });
                 options.extend(extract_all_fields(val, &path));
@@ -373,8 +485,8 @@ fn extract_all_fields(value: &Value, prefix: &str) -> Vec<ConfigOption> {
                     label: path_to_label(&path),
                     value: config_value,
                     value_type,
-                    description: String::new(),  // TODO: Get from schema
-                    source: ConfigScope::Global, // TODO: Track actual source
+                    description: String::new(),
+                    source: ConfigScope::Global,
                     validation: ValidationConstraints::default(),
                 });
             }
@@ -462,6 +574,121 @@ fn set_value_at_path(obj: &mut Value, path: &str, value: Value) -> Result<(), St
     Ok(())
 }
 
+/// Validate a value against its constraints
+fn validate_value_against_constraints(
+    path: &str,
+    value: &Value,
+    constraints: &ValidationConstraints,
+) -> Vec<ValidationError> {
+    let mut errors = Vec::new();
+    
+    // Check required constraint
+    if constraints.required && value.is_null() {
+        errors.push(ValidationError {
+            field_path: path.to_string(),
+            message: format!("Field '{}' is required", path),
+            error_type: ValidationErrorType::Required,
+        });
+        return errors;
+    }
+    
+    // String validations
+    if let Some(string_val) = value.as_str() {
+        // Check enum constraint
+        if let Some(ref enum_values) = constraints.enum_values {
+            if !enum_values.contains(&string_val.to_string()) {
+                errors.push(ValidationError {
+                    field_path: path.to_string(),
+                    message: format!(
+                        "Value must be one of: {}",
+                        enum_values.join(", ")
+                    ),
+                    error_type: ValidationErrorType::Enum,
+                });
+            }
+        }
+        
+        // Check pattern constraint
+        if let Some(ref pattern) = constraints.pattern {
+            if let Ok(regex) = regex::Regex::new(pattern) {
+                if !regex.is_match(string_val) {
+                    errors.push(ValidationError {
+                        field_path: path.to_string(),
+                        message: format!("Value must match pattern: {}", pattern),
+                        error_type: ValidationErrorType::Pattern,
+                    });
+                }
+            }
+        }
+        
+        // Check length constraints
+        if let Some(min_len) = constraints.min_length {
+            if string_val.len() < min_len {
+                errors.push(ValidationError {
+                    field_path: path.to_string(),
+                    message: format!("Minimum length is {}", min_len),
+                    error_type: ValidationErrorType::Range,
+                });
+            }
+        }
+        if let Some(max_len) = constraints.max_length {
+            if string_val.len() > max_len {
+                errors.push(ValidationError {
+                    field_path: path.to_string(),
+                    message: format!("Maximum length is {}", max_len),
+                    error_type: ValidationErrorType::Range,
+                });
+            }
+        }
+    }
+    
+    // Number validations
+    if let Some(num_val) = value.as_f64() {
+        if let Some(min_val) = constraints.min_value {
+            if num_val < min_val {
+                errors.push(ValidationError {
+                    field_path: path.to_string(),
+                    message: format!("Value must be at least {}", min_val),
+                    error_type: ValidationErrorType::Range,
+                });
+            }
+        }
+        if let Some(max_val) = constraints.max_value {
+            if num_val > max_val {
+                errors.push(ValidationError {
+                    field_path: path.to_string(),
+                    message: format!("Value must be at most {}", max_val),
+                    error_type: ValidationErrorType::Range,
+                });
+            }
+        }
+    }
+    
+    // Array validations
+    if let Some(arr_val) = value.as_array() {
+        if let Some(min_len) = constraints.min_length {
+            if arr_val.len() < min_len {
+                errors.push(ValidationError {
+                    field_path: path.to_string(),
+                    message: format!("Array must have at least {} items", min_len),
+                    error_type: ValidationErrorType::Range,
+                });
+            }
+        }
+        if let Some(max_len) = constraints.max_length {
+            if arr_val.len() > max_len {
+                errors.push(ValidationError {
+                    field_path: path.to_string(),
+                    message: format!("Array must have at most {} items", max_len),
+                    error_type: ValidationErrorType::Range,
+                });
+            }
+        }
+    }
+    
+    errors
+}
+
 /// Validate that boolean fields in config match schema
 fn validate_boolean_types(config: &Value, schema: &Value) -> Vec<ValidationError> {
     let mut errors = Vec::new();
@@ -514,6 +741,9 @@ pub fn run() {
             get_boolean_options,
             get_all_options,
             toggle_option,
+            update_option,
+            get_validation_constraints,
+            validate_option_value,
             validate_configuration,
             schema::get_config_schema,
             schema::update_config_schema,
