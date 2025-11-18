@@ -66,6 +66,70 @@
   });
 
   let hasChanges = $derived(pendingChanges.size > 0);
+
+  // Group options by category
+  interface OptionGroup {
+    title: string;
+    description: string;
+    options: BooleanOption[];
+  }
+
+  let groupedOptions = $derived.by(() => {
+    const groups: Record<string, OptionGroup> = {
+      general: {
+        title: 'General Settings',
+        description: 'Core application behavior',
+        options: []
+      },
+      sharing: {
+        title: 'Sharing & Updates',
+        description: 'Auto-sharing and update preferences',
+        options: []
+      },
+      mcp: {
+        title: 'MCP (Model Context Protocol)',
+        description: 'MCP server and integration settings',
+        options: []
+      },
+      tools: {
+        title: 'Tools & Integrations',
+        description: 'External tools and formatters',
+        options: []
+      },
+      experimental: {
+        title: 'Experimental Features',
+        description: 'Beta and experimental functionality',
+        options: []
+      },
+      other: {
+        title: 'Other Settings',
+        description: 'Additional configuration options',
+        options: []
+      }
+    };
+
+    // Categorize options based on path
+    options.forEach(option => {
+      const path = option.path.toLowerCase();
+      
+      if (path.includes('mcp')) {
+        groups.mcp.options.push(option);
+      } else if (path.includes('share') || path.includes('autoupdate')) {
+        groups.sharing.options.push(option);
+      } else if (path.includes('formatter') || path.includes('tool') || path.includes('lsp')) {
+        groups.tools.options.push(option);
+      } else if (path.includes('experimental')) {
+        groups.experimental.options.push(option);
+      } else if (path === 'snapshot' || path === 'autoshare' || path === 'autoupdate') {
+        groups.sharing.options.push(option);
+      } else {
+        groups.other.options.push(option);
+      }
+    });
+
+    // Return only groups that have options
+    return Object.values(groups).filter(group => group.options.length > 0);
+  });
 </script>
 
 <main class="container">
@@ -111,15 +175,25 @@
         <p class="hint">Boolean options like <code>autoupdate</code>, <code>autoshare</code>, and <code>snapshot</code> will appear here.</p>
       </div>
     {:else}
-      <div class="options-grid">
-        {#each options as option (option.path)}
-          <ToggleSwitch
-            label={option.label}
-            path={option.path}
-            checked={option.value}
-            disabled={loading}
-            onToggle={() => handleToggle(option)}
-          />
+      <div class="groups-container">
+        {#each groupedOptions as group (group.title)}
+          <div class="option-group">
+            <div class="group-header">
+              <h3>{group.title}</h3>
+              <p class="group-description">{group.description}</p>
+            </div>
+            <div class="options-grid">
+              {#each group.options as option (option.path)}
+                <ToggleSwitch
+                  label={option.label}
+                  path={option.path}
+                  checked={option.value}
+                  disabled={loading}
+                  onToggle={() => handleToggle(option)}
+                />
+              {/each}
+            </div>
+          </div>
         {/each}
       </div>
     {/if}
@@ -283,10 +357,6 @@
   }
 
   .content {
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    padding: 1.5rem;
     min-height: 300px;
   }
 
@@ -301,6 +371,9 @@
     text-align: center;
     padding: 3rem;
     color: #666;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   }
 
   .empty p {
@@ -318,6 +391,39 @@
     border-radius: 3px;
     font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
     font-size: 0.85rem;
+  }
+
+  .groups-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .option-group {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    padding: 1.5rem;
+    border: 1px solid #e0e0e0;
+  }
+
+  .group-header {
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid #f0f0f0;
+  }
+
+  .group-header h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    color: #1a1a1a;
+    font-weight: 600;
+  }
+
+  .group-description {
+    margin: 0.25rem 0 0 0;
+    font-size: 0.875rem;
+    color: #666;
   }
 
   .options-grid {
@@ -384,18 +490,32 @@
       color: #e0e0e0;
     }
 
-    .content {
-      background: #2a2a2a;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    }
-
     .empty {
       color: #999;
+      background: #2a2a2a;
     }
 
     code {
       background: #1e1e1e;
       color: #e0e0e0;
+    }
+
+    .option-group {
+      background: #2a2a2a;
+      border-color: #444;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .group-header {
+      border-bottom-color: #444;
+    }
+
+    .group-header h3 {
+      color: #e0e0e0;
+    }
+
+    .group-description {
+      color: #999;
     }
 
     .help-text {
