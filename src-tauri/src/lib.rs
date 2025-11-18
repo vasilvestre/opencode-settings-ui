@@ -174,6 +174,150 @@ fn update_option(scope: String, path: String, value: Value) -> Result<(), String
         .map_err(|e| e.to_string())
 }
 
+/// Add an item to an array-type configuration option
+#[tauri::command]
+fn add_array_item(
+    scope: String,
+    array_path: String,
+    item: Value,
+    position: Option<usize>,
+) -> Result<(), String> {
+    let config_scope = parse_scope(&scope)?;
+    
+    // Load the current scope config
+    let mut config = get_config_manager()
+        .load_scope(config_scope)
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+    
+    // Get the current array
+    let current_value = get_value_at_path(&config, &array_path)
+        .ok_or_else(|| format!("Path '{}' not found", array_path))?;
+    
+    let mut array = current_value
+        .as_array()
+        .ok_or_else(|| format!("Path '{}' is not an array", array_path))?
+        .clone();
+    
+    // Insert item at position or append
+    if let Some(pos) = position {
+        if pos > array.len() {
+            return Err(format!(
+                "Position {} out of bounds for array of length {}",
+                pos,
+                array.len()
+            ));
+        }
+        array.insert(pos, item);
+    } else {
+        array.push(item);
+    }
+    
+    // Update the config with the new array
+    set_value_at_path(&mut config, &array_path, Value::Array(array))
+        .map_err(|e| e.to_string())?;
+    
+    // Save the updated config
+    get_config_manager()
+        .save_scope(config_scope, &config)
+        .map_err(|e| e.to_string())
+}
+
+/// Remove an item from an array by index
+#[tauri::command]
+fn remove_array_item(
+    scope: String,
+    array_path: String,
+    index: usize,
+) -> Result<(), String> {
+    let config_scope = parse_scope(&scope)?;
+    
+    // Load the current scope config
+    let mut config = get_config_manager()
+        .load_scope(config_scope)
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+    
+    // Get the current array
+    let current_value = get_value_at_path(&config, &array_path)
+        .ok_or_else(|| format!("Path '{}' not found", array_path))?;
+    
+    let mut array = current_value
+        .as_array()
+        .ok_or_else(|| format!("Path '{}' is not an array", array_path))?
+        .clone();
+    
+    // Check bounds
+    if index >= array.len() {
+        return Err(format!(
+            "Index {} out of bounds for array of length {}",
+            index,
+            array.len()
+        ));
+    }
+    
+    // Remove item
+    array.remove(index);
+    
+    // Update the config with the new array
+    set_value_at_path(&mut config, &array_path, Value::Array(array))
+        .map_err(|e| e.to_string())?;
+    
+    // Save the updated config
+    get_config_manager()
+        .save_scope(config_scope, &config)
+        .map_err(|e| e.to_string())
+}
+
+/// Reorder an array item by moving it from one position to another
+#[tauri::command]
+fn reorder_array_item(
+    scope: String,
+    array_path: String,
+    from_index: usize,
+    to_index: usize,
+) -> Result<(), String> {
+    let config_scope = parse_scope(&scope)?;
+    
+    // Load the current scope config
+    let mut config = get_config_manager()
+        .load_scope(config_scope)
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+    
+    // Get the current array
+    let current_value = get_value_at_path(&config, &array_path)
+        .ok_or_else(|| format!("Path '{}' not found", array_path))?;
+    
+    let mut array = current_value
+        .as_array()
+        .ok_or_else(|| format!("Path '{}' is not an array", array_path))?
+        .clone();
+    
+    // Check bounds
+    if from_index >= array.len() || to_index >= array.len() {
+        return Err(format!(
+            "Index out of bounds for array of length {}",
+            array.len()
+        ));
+    }
+    
+    // Remove item from old position
+    let item = array.remove(from_index);
+    
+    // Insert at new position
+    array.insert(to_index, item);
+    
+    // Update the config with the new array
+    set_value_at_path(&mut config, &array_path, Value::Array(array))
+        .map_err(|e| e.to_string())?;
+    
+    // Save the updated config
+    get_config_manager()
+        .save_scope(config_scope, &config)
+        .map_err(|e| e.to_string())
+}
+
 /// Validate configuration against schema
 #[tauri::command]
 async fn validate_configuration(
@@ -537,6 +681,22 @@ fn capitalize_segment(segment: &str) -> String {
         .join(" ")
 }
 
+/// Get a value at a dot-separated path in a JSON object
+fn get_value_at_path<'a>(obj: &'a Value, path: &str) -> Option<&'a Value> {
+    let parts: Vec<&str> = path.split('.').collect();
+    
+    if parts.is_empty() {
+        return None;
+    }
+    
+    let mut current = obj;
+    for part in parts {
+        current = current.get(part)?;
+    }
+    
+    Some(current)
+}
+
 /// Set a value at a dot-separated path in a JSON object
 fn set_value_at_path(obj: &mut Value, path: &str, value: Value) -> Result<(), String> {
     let parts: Vec<&str> = path.split('.').collect();
@@ -745,6 +905,9 @@ pub fn run() {
             get_validation_constraints,
             validate_option_value,
             validate_configuration,
+            add_array_item,
+            remove_array_item,
+            reorder_array_item,
             schema::get_config_schema,
             schema::update_config_schema,
         ])

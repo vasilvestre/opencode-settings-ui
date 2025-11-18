@@ -115,6 +115,41 @@ export class ConfigAPI {
   }
 
   /**
+   * Add an item to an array-type configuration option
+   */
+  static async addArrayItem(
+    scope: ConfigScope,
+    arrayPath: string,
+    item: unknown,
+    position?: number
+  ): Promise<void> {
+    return invoke<void>('add_array_item', { scope, arrayPath, item, position: position ?? null });
+  }
+
+  /**
+   * Remove an item from an array by index
+   */
+  static async removeArrayItem(
+    scope: ConfigScope,
+    arrayPath: string,
+    index: number
+  ): Promise<void> {
+    return invoke<void>('remove_array_item', { scope, arrayPath, index });
+  }
+
+  /**
+   * Reorder an array item by moving it from one position to another
+   */
+  static async reorderArrayItem(
+    scope: ConfigScope,
+    arrayPath: string,
+    fromIndex: number,
+    toIndex: number
+  ): Promise<void> {
+    return invoke<void>('reorder_array_item', { scope, arrayPath, fromIndex, toIndex });
+  }
+
+  /**
    * Validate configuration against schema
    */
   static async validateConfiguration(config: Record<string, unknown>): Promise<ValidationResult> {
@@ -152,5 +187,11 @@ export const getValidationConstraints = (path: string) =>
   ConfigAPI.getValidationConstraints(path);
 export const validateOptionValue = (path: string, value: unknown) =>
   ConfigAPI.validateOptionValue(path, value);
+export const addArrayItem = (scope: ConfigScope, arrayPath: string, item: unknown, position?: number) =>
+  ConfigAPI.addArrayItem(scope, arrayPath, item, position);
+export const removeArrayItem = (scope: ConfigScope, arrayPath: string, index: number) =>
+  ConfigAPI.removeArrayItem(scope, arrayPath, index);
+export const reorderArrayItem = (scope: ConfigScope, arrayPath: string, fromIndex: number, toIndex: number) =>
+  ConfigAPI.reorderArrayItem(scope, arrayPath, fromIndex, toIndex);
 export const validateConfiguration = (config: Record<string, unknown>) =>
   ConfigAPI.validateConfiguration(config);
