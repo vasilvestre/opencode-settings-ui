@@ -225,25 +225,59 @@ export const commandSchema: FieldSchema[] = [
 ];
 
 // Keybinds Configuration Schema
+// Note: Keybinds in OpenCode are predefined keys with string values (keybind combinations)
 export const keybindsSchema: FieldSchema[] = [
   {
-    key: 'binding',
+    key: 'value',
     label: 'Key Binding',
     type: 'string',
     description: 'Key combination (e.g., ctrl+x, <leader>q)',
     required: true,
     placeholder: 'ctrl+x'
-  },
-  {
-    key: 'description',
-    label: 'Description',
-    type: 'string',
-    description: 'What this keybind does',
-    placeholder: 'Exit the application'
   }
 ];
 
-// Tools Configuration Schema (for agent.tools or global tools)
+// LSP Configuration Schema
+export const lspSchema: FieldSchema[] = [
+  {
+    key: 'command',
+    label: 'LSP Command',
+    type: 'stringArray',
+    description: 'Command and arguments to start the LSP server',
+    required: true,
+    placeholder: 'e.g., ["typescript-language-server", "--stdio"]'
+  },
+  {
+    key: 'extensions',
+    label: 'File Extensions',
+    type: 'stringArray',
+    description: 'File extensions this LSP handles (e.g., .ts, .js)',
+    placeholder: '.ts'
+  },
+  {
+    key: 'disabled',
+    label: 'Disabled',
+    type: 'boolean',
+    description: 'Disable this LSP server',
+    defaultValue: false
+  },
+  {
+    key: 'env',
+    label: 'Environment Variables',
+    type: 'keyValuePairs',
+    description: 'Environment variables for the LSP process'
+  },
+  {
+    key: 'initialization',
+    label: 'Initialization Options',
+    type: 'object',
+    description: 'LSP initialization options (JSON object)'
+  }
+];
+
+// Tools Configuration Schema
+// Note: Tools in OpenCode are simple boolean toggles (tool_name: true/false)
+// This schema is simplified to match the actual structure
 export const toolsSchema: FieldSchema[] = [
   {
     key: 'enabled',
@@ -252,12 +286,5 @@ export const toolsSchema: FieldSchema[] = [
     description: 'Enable/disable this tool',
     defaultValue: true,
     required: true
-  },
-  {
-    key: 'description',
-    label: 'Description',
-    type: 'string',
-    description: 'Description of the tool',
-    placeholder: 'This tool allows...'
   }
 ];

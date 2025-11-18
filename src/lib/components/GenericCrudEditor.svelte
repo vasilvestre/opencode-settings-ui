@@ -449,9 +449,21 @@
                     {#if typeof value === 'boolean'}
                       {value ? '✓' : '✗'}
                     {:else if Array.isArray(value)}
-                      [{value.length} items]
+                      {#if value.length === 0}
+                        []
+                      {:else if value.length <= 3}
+                        [{value.map(v => String(v).slice(0, 20)).join(', ')}]
+                      {:else}
+                        [{value.slice(0, 2).map(v => String(v).slice(0, 20)).join(', ')}, +{value.length - 2} more]
+                      {/if}
                     {:else if typeof value === 'object' && value !== null}
-                      {Object.keys(value).length} properties
+                      {#if Object.keys(value).length === 0}
+                        {'{}'}
+                      {:else if Object.keys(value).length <= 2}
+                        {JSON.stringify(value).slice(0, 60)}
+                      {:else}
+                        {'{' + Object.keys(value).slice(0, 2).join(', ') + ', +' + (Object.keys(value).length - 2) + ' more}'}
+                      {/if}
                     {:else}
                       {String(value).slice(0, 50)}{String(value).length > 50 ? '...' : ''}
                     {/if}

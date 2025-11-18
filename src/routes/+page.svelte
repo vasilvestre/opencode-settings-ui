@@ -8,12 +8,12 @@
   import McpServerEditor from '$lib/components/McpServerEditor.svelte';
   import FormatterEditor from '$lib/components/FormatterEditor.svelte';
   import GenericCrudEditor from '$lib/components/GenericCrudEditor.svelte';
-  import { agentSchema, providerSchema, commandSchema, permissionSchema } from '$lib/crud-schemas';
+  import { agentSchema, providerSchema, commandSchema, lspSchema, permissionSchema, keybindsSchema } from '$lib/crud-schemas';
   import { getAllOptions } from '$lib/config-api';
   import type { ConfigOption } from '$lib/types';
   import type { ConfigScope } from '$lib/config-api';
 
-  type Tab = 'mcp' | 'formatters' | 'agent' | 'provider' | 'command' | 'general';
+  type Tab = 'mcp' | 'formatters' | 'agent' | 'provider' | 'command' | 'lsp' | 'permission' | 'keybinds' | 'general';
 
   let allOptions = $state<ConfigOption[]>([]);
   let error = $state<string | null>(null);
@@ -43,9 +43,12 @@
   const agentOption = $derived(allOptions.find(opt => opt.path === 'agent'));
   const providerOption = $derived(allOptions.find(opt => opt.path === 'provider'));
   const commandOption = $derived(allOptions.find(opt => opt.path === 'command'));
+  const lspOption = $derived(allOptions.find(opt => opt.path === 'lsp'));
+  const permissionOption = $derived(allOptions.find(opt => opt.path === 'permission'));
+  const keybindsOption = $derived(allOptions.find(opt => opt.path === 'keybinds'));
   
   // General options: exclude top-level objects with CRUD editors and their nested paths
-  const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command'];
+  const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command', 'lsp', 'permission', 'keybinds'];
   const generalOptions = $derived(
     allOptions.filter(opt => {
       const topLevel = opt.path.split('.')[0];
@@ -128,8 +131,35 @@
       onclick={() => switchTab('command')}
       type="button"
     >
-      <span class="tab-icon">⌨️</span>
+      <span class="tab-icon">💻</span>
       <span class="tab-label">Commands</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'lsp'}
+      onclick={() => switchTab('lsp')}
+      type="button"
+    >
+      <span class="tab-icon">🔧</span>
+      <span class="tab-label">LSP</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'permission'}
+      onclick={() => switchTab('permission')}
+      type="button"
+    >
+      <span class="tab-icon">🔒</span>
+      <span class="tab-label">Permissions</span>
+    </button>
+    <button 
+      class="tab" 
+      class:active={activeTab === 'keybinds'}
+      onclick={() => switchTab('keybinds')}
+      type="button"
+    >
+      <span class="tab-icon">⌨️</span>
+      <span class="tab-label">Keybinds</span>
     </button>
     <button 
       class="tab" 
@@ -204,10 +234,49 @@
         itemLabelPlural="Commands"
         idField="name"
         schema={commandSchema}
-        icon="⌨️"
+        icon="💻"
         emptyMessage="No custom commands configured."
         addButtonText="Add Command"
       />
+    {:else if activeTab === 'lsp'}
+      <GenericCrudEditor
+        configKey="lsp"
+        scope={targetScope}
+        items={lspOption?.value as Record<string, unknown> ?? {}}
+        itemLabel="LSP Server"
+        itemLabelPlural="LSP Servers"
+        idField="name"
+        schema={lspSchema}
+        icon="🔧"
+        emptyMessage="No LSP servers configured."
+        addButtonText="Add LSP Server"
+      />
+    {:else if activeTab === 'permission'}
+      <div class="simple-editor">
+        <h2>🔒 Global Permissions</h2>
+        <p class="hint">Configure default permissions for all tools. These can be overridden per-agent.</p>
+        <div class="options-grid">
+          {#each allOptions.filter(opt => opt.path.startsWith('permission.')) as option (option.path)}
+            {#if option.valueType === 'string'}
+              <StringOption {option} scope={targetScope} />
+            {:else if option.valueType === 'object'}
+              <ObjectOption {option} scope={targetScope} />
+            {/if}
+          {/each}
+        </div>
+      </div>
+    {:else if activeTab === 'keybinds'}
+      <div class="simple-editor">
+        <h2>⌨️ Keybind Configuration</h2>
+        <p class="hint">Customize keyboard shortcuts for OpenCode. Use <code>&lt;leader&gt;</code> for the leader key.</p>
+        <div class="options-grid">
+          {#each allOptions.filter(opt => opt.path.startsWith('keybinds.')) as option (option.path)}
+            {#if option.valueType === 'string'}
+              <StringOption {option} scope={targetScope} />
+            {/if}
+          {/each}
+        </div>
+      </div>
     {:else if activeTab === 'general'}
       <div class="options-grid">
         {#each generalOptions as option (option.path)}
@@ -378,15 +447,18 @@
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     margin-bottom: 1.5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
   .tab {
-    flex: 1;
+    flex: 0 0 auto;
+    min-width: 90px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.75rem 1rem;
+    padding: 0.6rem 0.8rem;
     background: transparent;
     border: 2px solid transparent;
     border-radius: 6px;
@@ -394,6 +466,7 @@
     transition: all 0.2s;
     font-weight: 500;
     color: #666;
+    white-space: nowrap;
   }
 
   .tab:hover {
@@ -407,11 +480,11 @@
   }
 
   .tab-icon {
-    font-size: 1.5rem;
+    font-size: 1.3rem;
   }
 
   .tab-label {
-    font-size: 0.875rem;
+    font-size: 0.8rem;
   }
 
   .content {
@@ -493,6 +566,31 @@
 
   .help-text a:hover {
     text-decoration: underline;
+  }
+
+  .simple-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .simple-editor h2 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .simple-editor .hint {
+    margin: 0;
+    color: #666;
+    font-size: 0.95rem;
+  }
+
+  .simple-editor .hint code {
+    background: #f0f0f0;
+    padding: 0.15rem 0.35rem;
+    border-radius: 3px;
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 0.9em;
   }
 
   /* Dark mode */
