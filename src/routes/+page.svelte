@@ -77,11 +77,18 @@
   const watcherIgnoreOption = $derived(allOptions.find(opt => opt.path === 'watcher.ignore'));
   
   // General options: exclude top-level objects with CRUD editors and their nested paths
+  // Also filter out nested properties (they'll be shown inside their parent ObjectOption)
   const excludedPaths = ['mcp', 'formatter', 'agent', 'provider', 'command', 'lsp', 'watcher', 'mode', 'permission', 'keybinds', 'experimental'];
   const generalOptions = $derived(
     allOptions.filter(opt => {
       const topLevel = opt.path.split('.')[0];
-      return !excludedPaths.includes(topLevel);
+      // Exclude paths that are handled by dedicated tabs
+      if (excludedPaths.includes(topLevel)) {
+        return false;
+      }
+      // Only show top-level properties (no nested paths like "tui.scroll_speed")
+      // Nested properties will be shown by ObjectOption component
+      return !opt.path.includes('.');
     })
   );
 
@@ -354,7 +361,12 @@
         <p class="hint">For backwards compatibility, you can still edit mode configuration here. Consider migrating to the Agent tab.</p>
         
         <div class="options-grid">
-          {#each allOptions.filter(opt => opt.path.startsWith('mode.')) as option (option.path)}
+          {#each allOptions.filter(opt => {
+            // Only show direct children of 'mode' (like 'mode.build', 'mode.plan')
+            // Filter out deeper nested properties (they'll be shown by ObjectOption)
+            const parts = opt.path.split('.');
+            return parts[0] === 'mode' && parts.length === 2;
+          }) as option (option.path)}
             <div class="option-wrapper" class:option-unset={!option.isSet}>
               {#if !option.isSet}
                 <span class="unset-badge" title="Not configured in {targetScope} scope">Available</span>
