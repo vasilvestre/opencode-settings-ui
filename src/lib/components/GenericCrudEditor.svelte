@@ -1,6 +1,7 @@
 <script lang="ts">
   import { updateOption } from '$lib/config-api';
   import type { FieldSchema } from '$lib/crud-schemas';
+  import FieldHelp from '$lib/components/FieldHelp.svelte';
 
   /**
    * Generic CRUD Editor Component
@@ -31,7 +32,8 @@
     icon = '⚙️',
     emptyMessage = undefined,
     addButtonText = undefined,
-    enabledField = undefined
+    enabledField = undefined,
+    infoNote = undefined
   }: { 
     configKey: string;
     scope?: 'global' | 'project' | 'custom';
@@ -44,6 +46,12 @@
     emptyMessage?: string;
     addButtonText?: string;
     enabledField?: string; // Field name that controls enabled/disabled state (e.g., 'enabled', 'disabled', 'disable')
+    infoNote?: {
+      title: string;
+      content: string; // Can contain HTML
+      type?: 'info' | 'warning';
+      links?: Array<{ text: string; url: string }>;
+    };
   } = $props();
 
   // Local state
@@ -52,10 +60,36 @@
   let editingItem = $state<string | null>(null);
   let error = $state('');
   let deleteConfirm = $state<string | null>(null);
+  let showInfoNote = $state(true);
 
   // Form state - dynamic based on schema
   let formData = $state<Record<string, unknown>>({});
   let formId = $state('');
+
+  // Load info note preference from localStorage
+  $effect(() => {
+    if (infoNote && typeof localStorage !== 'undefined') {
+      const storageKey = `hideInfoNote_${configKey}`;
+      const hidden = localStorage.getItem(storageKey);
+      if (hidden === 'true') {
+        showInfoNote = false;
+      }
+    }
+  });
+
+  function closeInfoNote() {
+    showInfoNote = false;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`hideInfoNote_${configKey}`, 'true');
+    }
+  }
+
+  function showInfoNoteBox() {
+    showInfoNote = true;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(`hideInfoNote_${configKey}`);
+    }
+  }
 
   // Normalize items from config
   function normalizeItems(rawItems: Record<string, unknown>): Record<string, Record<string, unknown>> {
@@ -104,6 +138,20 @@
   const itemEntries = $derived(
     Object.entries(itemList).sort(([a], [b]) => a.localeCompare(b))
   );
+
+  // Check if a field should be visible based on conditional logic
+  function isFieldVisible(field: FieldSchema): boolean {
+    if (configKey === 'mcp.servers') {
+      const serverType = (formData['type'] as string) || 'local';
+      if (['command', 'cwd', 'environment'].includes(field.key)) {
+        return serverType === 'local';
+      }
+      if (['url', 'headers', 'oauth', 'identity'].includes(field.key)) {
+        return serverType === 'remote';
+      }
+    }
+    return true;
+  }
 
   // Initialize form data with default values from schema
   function initFormData() {
@@ -182,14 +230,19 @@
         return;
       }
 
+      // Clean up temporary form fields (those starting with _new_)
+      const cleanedData = Object.fromEntries(
+        Object.entries(formData).filter(([key]) => !key.startsWith('_new_'))
+      );
+
       // If editing and ID changed, delete old entry
       if (editingItem && editingItem !== formId) {
         const updatedItems = { ...itemList };
         delete updatedItems[editingItem];
-        updatedItems[formId] = formData;
+        updatedItems[formId] = cleanedData;
         itemList = updatedItems;
       } else {
-        itemList = { ...itemList, [formId]: formData };
+        itemList = { ...itemList, [formId]: cleanedData };
       }
 
       // Save to config
@@ -290,6 +343,32 @@
     <div class="error-banner">{error}</div>
   {/if}
 
+  <!-- Info Note Box -->
+  {#if infoNote}
+    {#if showInfoNote}
+      <div class="info-note" class:info-note-warning={infoNote.type === 'warning'}>
+        <button class="info-note-close" onclick={closeInfoNote} title="Close">×</button>
+        <h3>{infoNote.title}</h3>
+        <div class="info-note-content">
+          {@html infoNote.content}
+        </div>
+        {#if infoNote.links && infoNote.links.length > 0}
+          <div class="info-note-links">
+            {#each infoNote.links as link}
+              <a href={link.url} target="_blank" rel="noopener noreferrer">{link.text} →</a>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <div class="show-note-container">
+        <button class="show-note-btn" onclick={showInfoNoteBox} title="Show information">
+          💡 Show tips
+        </button>
+      </div>
+    {/if}
+  {/if}
+
   <!-- Add/Edit Form -->
   {#if isAdding || editingItem}
     <div class="form-container">
@@ -310,14 +389,13 @@
 
       <!-- Dynamic Fields from Schema -->
       {#each schema as field}
-        <div class="form-group">
-          <label for={`field-${field.key}`}>
-            {field.label}
-            {#if field.required}<span class="required">*</span>{/if}
-          </label>
-          {#if field.description}
-            <p class="field-description">{field.description}</p>
-          {/if}
+        {#if isFieldVisible(field)}
+          <div class="form-group">
+            <label for={`field-${field.key}`}>
+              {field.label}
+              {#if field.required}<span class="required">*</span>{/if}
+            </label>
+            <FieldHelp path={`${configKey}.${formId || '*'}.${field.key}`} description={field.description ?? ''} />
 
           {#if field.type === 'string'}
             <input
@@ -423,10 +501,20 @@
                     />
                     <input
                       type="text"
-                      value={String(v)}
+                      value={typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}
                       oninput={(e) => {
                         const obj = { ...(formData[field.key] as Record<string, unknown>) };
-                        obj[k] = (e.target as HTMLInputElement).value;
+                        const inputValue = (e.target as HTMLInputElement).value;
+                        // Try to parse as JSON if it looks like JSON, otherwise store as string
+                        try {
+                          if (inputValue.trim().startsWith('{') || inputValue.trim().startsWith('[')) {
+                            obj[k] = JSON.parse(inputValue);
+                          } else {
+                            obj[k] = inputValue;
+                          }
+                        } catch {
+                          obj[k] = inputValue;
+                        }
                         formData[field.key] = obj;
                       }}
                       class="input value-input"
@@ -470,9 +558,18 @@
                   class="btn-secondary"
                   onclick={() => {
                     const newKey = formData[`_new_${field.key}_key`] as string;
-                    const newValue = formData[`_new_${field.key}_value`];
+                    const rawValue = formData[`_new_${field.key}_value`];
                     if (newKey) {
                       const obj = { ...(formData[field.key] as Record<string, unknown> || {}) };
+                      let newValue: unknown = rawValue;
+                      if (typeof rawValue === 'string') {
+                        const trimmed = rawValue.trim();
+                        try {
+                          if (trimmed.startsWith('{') || trimmed.startsWith('[')) newValue = JSON.parse(trimmed);
+                        } catch {
+                          newValue = rawValue;
+                        }
+                      }
                       obj[newKey] = newValue;
                       formData[field.key] = obj;
                       formData[`_new_${field.key}_key`] = '';
@@ -484,8 +581,196 @@
                 </button>
               </div>
             </div>
+          {:else if field.type === 'nestedObject' && field.nestedSchema}
+            <div class="nested-object-editor">
+              <div class="nested-items">
+                {#each Object.entries(formData[field.key] as Record<string, Record<string, unknown>> || {}) as [nestedKey, nestedValue], idx}
+                  <div class="nested-item">
+                    <div class="nested-item-header">
+                      <h4 class="nested-item-title">{nestedKey}</h4>
+                      <button 
+                        type="button"
+                        class="btn-icon btn-remove"
+                        onclick={() => {
+                          const obj = { ...(formData[field.key] as Record<string, unknown>) };
+                          delete obj[nestedKey];
+                          formData[field.key] = obj;
+                        }}
+                      >
+                        ✕ Remove
+                      </button>
+                    </div>
+                    <div class="nested-item-fields">
+                      {#each field.nestedSchema as nestedField}
+                        <div class="form-group nested-field">
+                          <label for={`nested-${field.key}-${nestedKey}-${nestedField.key}`}>
+                            {nestedField.label}
+                            {#if nestedField.required}<span class="required">*</span>{/if}
+                          </label>
+                          {#if nestedField.description}
+                            <p class="field-description">{nestedField.description}</p>
+                          {/if}
+
+                          {#if nestedField.type === 'string'}
+                            <input
+                              id={`nested-${field.key}-${nestedKey}-${nestedField.key}`}
+                              type="text"
+                              value={String(nestedValue[nestedField.key] ?? '')}
+                              oninput={(e) => {
+                                const parentObj = { ...(formData[field.key] as Record<string, Record<string, unknown>>) };
+                                parentObj[nestedKey] = { ...parentObj[nestedKey], [nestedField.key]: (e.target as HTMLInputElement).value };
+                                formData[field.key] = parentObj;
+                              }}
+                              placeholder={nestedField.placeholder}
+                              class="input"
+                            />
+                          {:else if nestedField.type === 'boolean'}
+                            <label class="checkbox-container">
+                              <input
+                                id={`nested-${field.key}-${nestedKey}-${nestedField.key}`}
+                                type="checkbox"
+                                checked={nestedValue[nestedField.key] as boolean ?? false}
+                                onchange={(e) => {
+                                  const parentObj = { ...(formData[field.key] as Record<string, Record<string, unknown>>) };
+                                  parentObj[nestedKey] = { ...parentObj[nestedKey], [nestedField.key]: (e.target as HTMLInputElement).checked };
+                                  formData[field.key] = parentObj;
+                                }}
+                              />
+                              <span class="checkbox-label">Enable</span>
+                            </label>
+                          {:else if nestedField.type === 'keyValuePairs'}
+                            <div class="keyvalue-editor nested-kv">
+                              <div class="keyvalue-items">
+                                {#each Object.entries(nestedValue[nestedField.key] as Record<string, unknown> || {}) as [k, v]}
+                                  <div class="keyvalue-item">
+                                    <input type="text" value={k} class="input key-input" placeholder="key" readonly />
+                                    <input
+                                      type="text"
+                                      value={typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}
+                                      oninput={(e) => {
+                                        const parentObj = { ...(formData[field.key] as Record<string, Record<string, unknown>>) };
+                                        const kvObj = { ...(parentObj[nestedKey][nestedField.key] as Record<string, unknown> || {}) };
+                                        const inputValue = (e.target as HTMLInputElement).value;
+                                        try {
+                                          if (inputValue.trim().startsWith('{') || inputValue.trim().startsWith('[')) {
+                                            kvObj[k] = JSON.parse(inputValue);
+                                          } else {
+                                            kvObj[k] = inputValue;
+                                          }
+                                        } catch {
+                                          kvObj[k] = inputValue;
+                                        }
+                                        parentObj[nestedKey] = { ...parentObj[nestedKey], [nestedField.key]: kvObj };
+                                        formData[field.key] = parentObj;
+                                      }}
+                                      class="input value-input"
+                                      placeholder="value"
+                                    />
+                                    <button 
+                                      type="button"
+                                      class="btn-icon btn-remove"
+                                      onclick={() => {
+                                        const parentObj = { ...(formData[field.key] as Record<string, Record<string, unknown>>) };
+                                        const kvObj = { ...(parentObj[nestedKey][nestedField.key] as Record<string, unknown>) };
+                                        delete kvObj[k];
+                                        parentObj[nestedKey] = { ...parentObj[nestedKey], [nestedField.key]: kvObj };
+                                        formData[field.key] = parentObj;
+                                      }}
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                {/each}
+                              </div>
+                              <div class="keyvalue-add">
+                                <input
+                                  type="text"
+                                  value={String(formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_key`] || '')}
+                                  oninput={(e) => {
+                                    formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_key`] = (e.target as HTMLInputElement).value;
+                                  }}
+                                  class="input"
+                                  placeholder="New key"
+                                />
+                                <input
+                                  type="text"
+                                  value={String(formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_value`] || '')}
+                                  oninput={(e) => {
+                                    formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_value`] = (e.target as HTMLInputElement).value;
+                                  }}
+                                  class="input"
+                                  placeholder="New value"
+                                />
+                                <button 
+                                  type="button"
+                                  class="btn-secondary btn-sm"
+                                  onclick={() => {
+                                    const newKey = formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_key`] as string;
+                                    const newValue = formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_value`];
+                                    if (newKey) {
+                                      const parentObj = { ...(formData[field.key] as Record<string, Record<string, unknown>>) };
+                                      const kvObj = { ...(parentObj[nestedKey][nestedField.key] as Record<string, unknown> || {}) };
+                                      kvObj[newKey] = newValue;
+                                      parentObj[nestedKey] = { ...parentObj[nestedKey], [nestedField.key]: kvObj };
+                                      formData[field.key] = parentObj;
+                                      formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_key`] = '';
+                                      formData[`_new_${field.key}_${nestedKey}_${nestedField.key}_value`] = '';
+                                    }
+                                  }}
+                                >
+                                  + Add
+                                </button>
+                              </div>
+                            </div>
+                          {/if}
+                        </div>
+                      {/each}
+                    </div>
+                  </div>
+                {/each}
+              </div>
+              <div class="nested-add-section">
+                <h4>Add New {field.label}</h4>
+                <input
+                  type="text"
+                  value={String(formData[`_new_${field.key}_key`] || '')}
+                  oninput={(e) => {
+                    formData[`_new_${field.key}_key`] = (e.target as HTMLInputElement).value;
+                  }}
+                  class="input"
+                  placeholder="Model name (e.g., gpt-4)"
+                />
+                <button 
+                  type="button"
+                  class="btn-secondary"
+                  onclick={() => {
+                    const newKey = formData[`_new_${field.key}_key`] as string;
+                    if (newKey) {
+                      const obj = { ...(formData[field.key] as Record<string, unknown> || {}) };
+                      // Initialize with default values from nestedSchema
+                      const newObj: Record<string, unknown> = {};
+                      for (const nf of field.nestedSchema || []) {
+                        if (nf.defaultValue !== undefined) {
+                          newObj[nf.key] = nf.defaultValue;
+                        } else if (nf.type === 'boolean') {
+                          newObj[nf.key] = false;
+                        } else if (nf.type === 'keyValuePairs') {
+                          newObj[nf.key] = {};
+                        }
+                      }
+                      obj[newKey] = newObj;
+                      formData[field.key] = obj;
+                      formData[`_new_${field.key}_key`] = '';
+                    }
+                  }}
+                >
+                  + Add {field.label}
+                </button>
+              </div>
+            </div>
           {/if}
-        </div>
+          </div>
+        {/if}
       {/each}
 
       <div class="form-actions">
@@ -548,17 +833,19 @@
                       {#if value.length === 0}
                         []
                       {:else if value.length <= 3}
-                        [{value.map(v => String(v).slice(0, 20)).join(', ')}]
+                        [{value.map(v => typeof v === 'object' && v !== null ? JSON.stringify(v).slice(0, 30) : String(v).slice(0, 20)).join(', ')}]
                       {:else}
-                        [{value.slice(0, 2).map(v => String(v).slice(0, 20)).join(', ')}, +{value.length - 2} more]
+                        [{value.slice(0, 2).map(v => typeof v === 'object' && v !== null ? JSON.stringify(v).slice(0, 30) : String(v).slice(0, 20)).join(', ')}, +{value.length - 2} more]
                       {/if}
                     {:else if typeof value === 'object' && value !== null}
                       {#if Object.keys(value).length === 0}
                         {'{}'}
-                      {:else if Object.keys(value).length <= 2}
-                        {JSON.stringify(value).slice(0, 60)}
+                      {:else if Object.keys(value).length === 1}
+                        {Object.keys(value)[0]}: {JSON.stringify(Object.values(value)[0]).slice(0, 40)}...
+                      {:else if Object.keys(value).length <= 3}
+                        {Object.keys(value).join(', ')}
                       {:else}
-                        {'{' + Object.keys(value).slice(0, 2).join(', ') + ', +' + (Object.keys(value).length - 2) + ' more}'}
+                        {Object.keys(value).slice(0, 3).join(', ')}, +{Object.keys(value).length - 3} more
                       {/if}
                     {:else}
                       {String(value).slice(0, 50)}{String(value).length > 50 ? '...' : ''}
@@ -901,5 +1188,222 @@
 
   .keyvalue-add button {
     flex: 0 0 auto;
+  }
+
+  /* Info note styles */
+  .info-note {
+    position: relative;
+    padding: 1.5rem;
+    background: #e3f2fd;
+    border: 1px solid #90caf9;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+  }
+
+  .info-note-warning {
+    background: #fff3e0;
+    border-color: #ffb74d;
+  }
+
+  .info-note-close {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: #1976d2;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: background-color 0.2s;
+  }
+
+  .info-note-close:hover {
+    background: rgba(25, 118, 210, 0.1);
+  }
+
+  .info-note-warning .info-note-close {
+    color: #e65100;
+  }
+
+  .info-note-warning .info-note-close:hover {
+    background: rgba(230, 81, 0, 0.1);
+  }
+
+  .info-note h3 {
+    margin: 0 0 0.75rem 0;
+    font-size: 1.1rem;
+    color: #1976d2;
+    padding-right: 2rem;
+  }
+
+  .info-note-warning h3 {
+    color: #e65100;
+  }
+
+  .info-note-content {
+    color: #555;
+    line-height: 1.6;
+  }
+
+  .info-note-content :global(p) {
+    margin: 0.5rem 0;
+  }
+
+  .info-note-content :global(ul) {
+    margin: 0.75rem 0;
+    padding-left: 1.5rem;
+  }
+
+  .info-note-content :global(li) {
+    margin: 0.25rem 0;
+  }
+
+  .info-note-content :global(code) {
+    background: #bbdefb;
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 0.9em;
+    color: #0d47a1;
+  }
+
+  .info-note-warning .info-note-content :global(code) {
+    background: #ffe0b2;
+    color: #e65100;
+  }
+
+  .info-note-content :global(strong) {
+    font-weight: 600;
+  }
+
+  .info-note-links {
+    margin-top: 0.75rem;
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .info-note-links a {
+    color: #1976d2;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .info-note-links a:hover {
+    text-decoration: underline;
+  }
+
+  .info-note-warning .info-note-links a {
+    color: #e65100;
+  }
+
+  .show-note-container {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 1rem;
+  }
+
+  .show-note-btn {
+    padding: 0.5rem 1rem;
+    background: #e3f2fd;
+    color: #1976d2;
+    border: 1px solid #90caf9;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .show-note-btn:hover {
+    background: #bbdefb;
+    border-color: #64b5f6;
+  }
+
+  /* Nested object editor styles */
+  .nested-object-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+  }
+
+  .nested-items {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .nested-item {
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 1rem;
+  }
+
+  .nested-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid #e9ecef;
+  }
+
+  .nested-item-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #495057;
+  }
+
+  .nested-item-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .nested-field {
+    margin-bottom: 0;
+  }
+
+  .nested-add-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: white;
+    border: 2px dashed #dee2e6;
+    border-radius: 6px;
+  }
+
+  .nested-add-section h4 {
+    margin: 0;
+    font-size: 0.95rem;
+    color: #6c757d;
+  }
+
+  .nested-kv {
+    background: #f8f9fa;
+    padding: 0.75rem;
+    border-radius: 4px;
+  }
+
+  .btn-sm {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.875rem;
   }
 </style>

@@ -1,5 +1,6 @@
-import { invoke } from '@tauri-apps/api/core';
-import type { BooleanOption, ConfigOption, ValidationResult } from './types';
+import type { BooleanOption, ConfigOption, Finding, Inventory, ValidationResult } from './types';
+
+export type { InstructionEntry, PluginEntry, PluginHooks, ReferenceEntry, Inventory } from './types';
 
 /**
  * Configuration scope indicating where a config file is located
@@ -16,6 +17,45 @@ export interface ConfigSource {
 }
 
 /**
+ * Error thrown by config operations
+ */
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConfigError';
+  }
+}
+
+async function readResponse<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  let data: unknown = null;
+  if (text.trim() !== '') {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  if (!response.ok) {
+    const message =
+      typeof data === 'object' && data !== null && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+        ? (data as { error: string }).error
+        : `Request failed with status ${response.status}`;
+    throw new ConfigError(message);
+  }
+  return data as T;
+}
+
+async function call<T>(op: string, body: unknown = {}): Promise<T> {
+  const response = await fetch(`/api/config/${op}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return readResponse<T>(response);
+}
+
+/**
  * Configuration API for loading and saving OpenCode config files
  */
 export class ConfigAPI {
@@ -24,7 +64,7 @@ export class ConfigAPI {
    * Returns the final merged configuration
    */
   static async loadMergedConfig(): Promise<Record<string, unknown>> {
-    return invoke<Record<string, unknown>>('load_merged_config');
+    return call<Record<string, unknown>>('load');
   }
 
   /**
@@ -32,14 +72,14 @@ export class ConfigAPI {
    * Returns null if the config file doesn't exist
    */
   static async loadScope(scope: ConfigScope): Promise<Record<string, unknown> | null> {
-    return invoke<Record<string, unknown> | null>('load_config_scope', { scope });
+    return call<Record<string, unknown> | null>('load', { scope });
   }
 
   /**
    * Save configuration to a specific scope
    */
   static async saveScope(scope: ConfigScope, config: Record<string, unknown>): Promise<void> {
-    return invoke<void>('save_config_scope', { scope, config });
+    await call<void>('save', { scope, config });
   }
 
   /**
@@ -47,42 +87,44 @@ export class ConfigAPI {
    * Useful for displaying which values come from which config
    */
   static async getSources(): Promise<ConfigSource[]> {
-    return invoke<ConfigSource[]>('get_config_sources');
+    return call<ConfigSource[]>('sources');
   }
 
   /**
    * Get the file path for a specific config scope
    */
   static async getPath(scope: ConfigScope): Promise<string> {
-    return invoke<string>('get_config_path', { scope });
+    const result = await call<{ path: string }>('path', { scope });
+    return result.path;
   }
 
   /**
    * Check if a config file exists for a given scope
    */
   static async exists(scope: ConfigScope): Promise<boolean> {
-    return invoke<boolean>('config_scope_exists', { scope });
+    const result = await call<{ exists: boolean }>('exists', { scope });
+    return result.exists;
   }
 
   /**
    * Get all boolean options from the merged configuration
    */
   static async getBooleanOptions(): Promise<BooleanOption[]> {
-    return invoke<BooleanOption[]>('get_boolean_options');
+    return call<BooleanOption[]>('boolean-options');
   }
 
   /**
    * Get all configuration options (all types) from the merged configuration
    */
   static async getAllOptions(): Promise<ConfigOption[]> {
-    return invoke<ConfigOption[]>('get_all_options');
+    return call<ConfigOption[]>('options');
   }
 
   /**
    * Get all configuration options from a specific scope
    */
   static async getOptionsFromScope(scope: ConfigScope): Promise<ConfigOption[]> {
-    return invoke<ConfigOption[]>('get_options_from_scope', { scope });
+    return call<ConfigOption[]>('options', { scope });
   }
 
   /**
@@ -93,7 +135,7 @@ export class ConfigAPI {
     path: string,
     currentValue: boolean
   ): Promise<void> {
-    return invoke<void>('toggle_option', { scope, path, currentValue });
+    await call<void>('toggle', { scope, path, currentValue });
   }
 
   /**
@@ -104,21 +146,21 @@ export class ConfigAPI {
     path: string,
     value: unknown
   ): Promise<void> {
-    return invoke<void>('update_option', { scope, path, value });
+    await call<void>('update', { scope, path, value });
   }
 
   /**
    * Get validation constraints for a specific option path
    */
   static async getValidationConstraints(path: string): Promise<import('./types').ValidationConstraints> {
-    return invoke<import('./types').ValidationConstraints>('get_validation_constraints', { path });
+    return call<import('./types').ValidationConstraints>('constraints', { path });
   }
 
   /**
    * Validate a single option value against its constraints
    */
   static async validateOptionValue(path: string, value: unknown): Promise<ValidationResult> {
-    return invoke<ValidationResult>('validate_option_value', { path, value });
+    return call<ValidationResult>('validate-value', { path, value });
   }
 
   /**
@@ -130,7 +172,7 @@ export class ConfigAPI {
     item: unknown,
     position?: number
   ): Promise<void> {
-    return invoke<void>('add_array_item', { scope, arrayPath, item, position: position ?? null });
+    await call<void>('add-array-item', { scope, arrayPath, item, position: position ?? null });
   }
 
   /**
@@ -141,7 +183,7 @@ export class ConfigAPI {
     arrayPath: string,
     index: number
   ): Promise<void> {
-    return invoke<void>('remove_array_item', { scope, arrayPath, index });
+    await call<void>('remove-array-item', { scope, arrayPath, index });
   }
 
   /**
@@ -153,24 +195,14 @@ export class ConfigAPI {
     fromIndex: number,
     toIndex: number
   ): Promise<void> {
-    return invoke<void>('reorder_array_item', { scope, arrayPath, fromIndex, toIndex });
+    await call<void>('reorder-array-item', { scope, arrayPath, fromIndex, toIndex });
   }
 
   /**
    * Validate configuration against schema
    */
   static async validateConfiguration(config: Record<string, unknown>): Promise<ValidationResult> {
-    return invoke<ValidationResult>('validate_configuration', { config });
-  }
-}
-
-/**
- * Error thrown by config operations
- */
-export class ConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ConfigError';
+    return call<ValidationResult>('validate', { config });
   }
 }
 
@@ -203,3 +235,143 @@ export const reorderArrayItem = (scope: ConfigScope, arrayPath: string, fromInde
   ConfigAPI.reorderArrayItem(scope, arrayPath, fromIndex, toIndex);
 export const validateConfiguration = (config: Record<string, unknown>) =>
   ConfigAPI.validateConfiguration(config);
+
+export interface ChecksResult {
+  findings: Finding[];
+  configPath: string;
+}
+
+/**
+ * Run deterministic checks on one configuration scope
+ */
+export interface PackageScanOptions {
+  packages?: boolean;
+}
+
+export async function getChecks(scope: ConfigScope, options?: PackageScanOptions): Promise<ChecksResult> {
+  const packages = options?.packages ? '&packages=1' : '';
+  const response = await fetch(`/api/checks?scope=${encodeURIComponent(scope)}${packages}`);
+  return readResponse<ChecksResult>(response);
+}
+
+/**
+ * Load the prompt sources inventory for one configuration scope
+ */
+export async function getInventory(scope: ConfigScope, options?: PackageScanOptions): Promise<Inventory> {
+  const packages = options?.packages ? '&packages=1' : '';
+  const response = await fetch(`/api/inventory?scope=${encodeURIComponent(scope)}${packages}`);
+  const result = await readResponse<{ inventory: Inventory }>(response);
+  return result.inventory;
+}
+
+export interface AISuggestion {
+  path: string;
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+  suggestion: string;
+  source?: string;
+}
+
+export interface AnalyzeResult {
+  suggestions: AISuggestion[];
+  model: string;
+  rawText: string;
+}
+
+/**
+ * Ask the local OpenCode CLI to review one configuration scope.
+ * Suggestions are display only and never applied automatically.
+ */
+export async function analyzeConfig(
+  scope: ConfigScope,
+  model?: string,
+  options?: PackageScanOptions,
+): Promise<AnalyzeResult> {
+  const body: Record<string, unknown> = { scope, model: model ?? '' };
+  if (options?.packages) body.packages = true;
+  const response = await fetch('/api/analyze', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return readResponse<AnalyzeResult>(response);
+}
+
+export type FixOp =
+  | { op: 'set'; path: string; value: unknown }
+  | { op: 'delete'; path: string }
+  | { op: 'move'; from: string; to: string };
+
+export interface DiffLine {
+  type: 'same' | 'add' | 'remove';
+  line: string;
+}
+
+export interface FixProposal {
+  ops: FixOp[];
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  diff: DiffLine[];
+  valid: boolean;
+  errors: string[];
+  message: string;
+  model: string;
+  rawText: string;
+}
+
+/**
+ * Ask the local OpenCode CLI for path-based edits that fix checks findings.
+ * The proposal is display only and is never written until applyFix is called.
+ */
+export async function proposeFix(scope: ConfigScope, model?: string, path?: string): Promise<FixProposal> {
+  const body: Record<string, unknown> = { scope, model: model ?? '' };
+  if (path !== undefined) body.path = path;
+  const response = await fetch('/api/fix', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return readResponse<FixProposal>(response);
+}
+
+/**
+ * Write a proposed configuration to one scope after server-side validation.
+ */
+export async function applyFix(scope: ConfigScope, config: Record<string, unknown>): Promise<{ ok: true }> {
+  const response = await fetch('/api/fix/apply', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scope, config }),
+  });
+  return readResponse<{ ok: true }>(response);
+}
+
+/**
+ * List the model names known to the local OpenCode CLI.
+ * Returns an empty list and an error message when the CLI is unavailable.
+ */
+export async function getModels(): Promise<{ models: string[]; error?: string }> {
+  const response = await fetch('/api/models');
+  return readResponse<{ models: string[]; error?: string }>(response);
+}
+
+/**
+ * Load the CLI configuration from ~/.config/opencode/cli.json
+ * Returns the resolved path and its content, or null if the file does not exist
+ */
+export async function loadCliConfig(): Promise<{ path: string; content: Record<string, unknown> | null }> {
+  const response = await fetch('/api/cli');
+  return readResponse<{ path: string; content: Record<string, unknown> | null }>(response);
+}
+
+/**
+ * Save the CLI configuration to ~/.config/opencode/cli.json
+ */
+export async function saveCliConfig(content: Record<string, unknown>): Promise<void> {
+  const response = await fetch('/api/cli', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ content }),
+  });
+  await readResponse<void>(response);
+}

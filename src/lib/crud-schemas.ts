@@ -1,14 +1,15 @@
 /**
- * Schema Definitions for Generic CRUD Editor
- * 
- * Defines field schemas for different OpenCode configuration parent types.
- * Each schema describes the structure and validation rules for configuration items.
+ * V2 field schemas for GenericCrudEditor.
+ *
+ * Keys, types, enums and defaults are derived from src/lib/schemas/config.json
+ * ($defs Config.AgentEncoded, Config.CommandEncoded, ...). Field help text comes
+ * from the reference lookup, so descriptions stay empty here.
  */
 
 export interface FieldSchema {
   key: string;
   label: string;
-  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'enum' | 'stringArray' | 'keyValuePairs';
+  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'enum' | 'stringArray' | 'keyValuePairs' | 'nestedObject';
   description?: string;
   required?: boolean;
   defaultValue?: unknown;
@@ -17,377 +18,153 @@ export interface FieldSchema {
   min?: number;
   max?: number;
   pattern?: string;
+  nestedSchema?: FieldSchema[];
 }
 
-// Agent Configuration Schema
+// $defs Config.AgentEncoded
 export const agentSchema: FieldSchema[] = [
-  {
-    key: 'model',
-    label: 'Model',
-    type: 'string',
-    description: 'Model to use for this agent (e.g., anthropic/claude-3)',
-    placeholder: 'provider/model-name'
-  },
-  {
-    key: 'temperature',
-    label: 'Temperature',
-    type: 'number',
-    description: 'Controls randomness in responses (0.0-2.0)',
-    min: 0,
-    max: 2,
-    defaultValue: 1.0
-  },
-  {
-    key: 'top_p',
-    label: 'Top P',
-    type: 'number',
-    description: 'Nucleus sampling parameter (0.0-1.0)',
-    min: 0,
-    max: 1,
-    defaultValue: 1.0
-  },
-  {
-    key: 'prompt',
-    label: 'System Prompt',
-    type: 'string',
-    description: 'Custom system prompt for this agent',
-    placeholder: 'You are a helpful assistant specialized in...'
-  },
-  {
-    key: 'description',
-    label: 'Description',
-    type: 'string',
-    description: 'Description of when to use this agent',
-    placeholder: 'Use this agent for...'
-  },
-  {
-    key: 'mode',
-    label: 'Mode',
-    type: 'enum',
-    description: 'When this agent can be invoked',
-    enumValues: ['subagent', 'primary', 'all'],
-    defaultValue: 'all'
-  },
-  {
-    key: 'color',
-    label: 'Color',
-    type: 'string',
-    description: 'Hex color code for the agent (e.g., #FF5733)',
-    placeholder: '#FF5733',
-    pattern: '^#[0-9a-fA-F]{6}$'
-  },
-  {
-    key: 'disable',
-    label: 'Disabled',
-    type: 'boolean',
-    description: 'Disable this agent',
-    defaultValue: false
-  },
-  {
-    key: 'tools',
-    label: 'Tools',
-    type: 'keyValuePairs',
-    description: 'Tool permissions (tool_name: true/false)'
-  }
+  { key: 'model', label: 'Model', type: 'string' },
+  { key: 'request', label: 'Request', type: 'object' },
+  { key: 'system', label: 'System', type: 'string' },
+  { key: 'description', label: 'Description', type: 'string' },
+  { key: 'mode', label: 'Mode', type: 'enum', enumValues: ['subagent', 'primary', 'all'] },
+  { key: 'hidden', label: 'Hidden', type: 'boolean' },
+  { key: 'color', label: 'Color', type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
+  { key: 'steps', label: 'Steps', type: 'number' },
+  { key: 'disabled', label: 'Disabled', type: 'boolean' },
+  { key: 'permissions', label: 'Permissions', type: 'array' },
 ];
 
-// Provider Configuration Schema
-export const providerSchema: FieldSchema[] = [
-  {
-    key: 'api',
-    label: 'API Endpoint',
-    type: 'string',
-    description: 'Custom API endpoint URL',
-    placeholder: 'https://api.example.com/v1'
-  },
-  {
-    key: 'name',
-    label: 'Display Name',
-    type: 'string',
-    description: 'Human-readable name for the provider',
-    placeholder: 'My Custom Provider'
-  },
-  {
-    key: 'id',
-    label: 'Provider ID',
-    type: 'string',
-    description: 'Unique identifier for the provider',
-    placeholder: 'my-provider'
-  },
-  {
-    key: 'env',
-    label: 'Environment Variables',
-    type: 'stringArray',
-    description: 'Required environment variables (e.g., API_KEY)',
-  },
-  {
-    key: 'npm',
-    label: 'NPM Package',
-    type: 'string',
-    description: 'NPM package to load as provider',
-    placeholder: '@provider/package-name'
-  },
-  {
-    key: 'models',
-    label: 'Models',
-    type: 'object',
-    description: 'Model configurations'
-  }
-];
-
-// Permission Configuration Schema
-export const permissionSchema: FieldSchema[] = [
-  {
-    key: 'edit',
-    label: 'Edit Permission',
-    type: 'enum',
-    description: 'Allow agent to edit files',
-    enumValues: ['ask', 'allow', 'deny'],
-    defaultValue: 'ask',
-    required: false
-  },
-  {
-    key: 'bash',
-    label: 'Bash Permission',
-    type: 'enum',
-    description: 'Allow agent to execute bash commands',
-    enumValues: ['ask', 'allow', 'deny'],
-    defaultValue: 'ask',
-    required: false
-  },
-  {
-    key: 'webfetch',
-    label: 'Webfetch Permission',
-    type: 'enum',
-    description: 'Allow agent to fetch web content',
-    enumValues: ['ask', 'allow', 'deny'],
-    defaultValue: 'ask',
-    required: false
-  },
-  {
-    key: 'doom_loop',
-    label: 'Doom Loop Prevention',
-    type: 'enum',
-    description: 'Prevent infinite loops',
-    enumValues: ['ask', 'allow', 'deny'],
-    defaultValue: 'ask',
-    required: false
-  },
-  {
-    key: 'external_directory',
-    label: 'External Directory Access',
-    type: 'enum',
-    description: 'Allow access to directories outside project',
-    enumValues: ['ask', 'allow', 'deny'],
-    defaultValue: 'ask',
-    required: false
-  }
-];
-
-// Command Configuration Schema
+// $defs Config.CommandEncoded
 export const commandSchema: FieldSchema[] = [
-  {
-    key: 'template',
-    label: 'Template',
-    type: 'string',
-    description: 'Command template string',
-    required: true,
-    placeholder: 'Perform task: {args}'
-  },
-  {
-    key: 'description',
-    label: 'Description',
-    type: 'string',
-    description: 'Description of what the command does',
-    placeholder: 'This command will...'
-  },
-  {
-    key: 'agent',
-    label: 'Agent',
-    type: 'string',
-    description: 'Agent to use for this command',
-    placeholder: 'build'
-  },
-  {
-    key: 'model',
-    label: 'Model Override',
-    type: 'string',
-    description: 'Specific model to use (overrides agent model)',
-    placeholder: 'anthropic/claude-3-opus'
-  },
-  {
-    key: 'subtask',
-    label: 'Subtask',
-    type: 'boolean',
-    description: 'Run as a subtask',
-    defaultValue: false
-  }
+  { key: 'template', label: 'Template', type: 'string', required: true },
+  { key: 'description', label: 'Description', type: 'string' },
+  { key: 'agent', label: 'Agent', type: 'string' },
+  { key: 'model', label: 'Model', type: 'string' },
+  { key: 'subagent', label: 'Subagent', type: 'boolean' },
+  { key: 'subtask', label: 'Subtask', type: 'boolean' },
 ];
 
-// Keybinds Configuration Schema
-// Note: Keybinds in OpenCode are predefined keys with string values (keybind combinations)
-export const keybindsSchema: FieldSchema[] = [
-  {
-    key: 'value',
-    label: 'Key Binding',
-    type: 'string',
-    description: 'Key combination (e.g., ctrl+x, <leader>q)',
-    required: true,
-    placeholder: 'ctrl+x'
-  }
+// $defs Config.ModelEncoded (subset rendered by the provider editor)
+export const modelSchema: FieldSchema[] = [
+  { key: 'modelID', label: 'Model ID', type: 'string' },
+  { key: 'type', label: 'Type', type: 'string' },
+  { key: 'family', label: 'Family', type: 'string' },
+  { key: 'name', label: 'Name', type: 'string' },
+  { key: 'releaseDate', label: 'Release Date', type: 'string' },
+  { key: 'package', label: 'Package', type: 'string' },
+  { key: 'disabled', label: 'Disabled', type: 'boolean' },
+  { key: 'compatibility', label: 'Compatibility', type: 'object' },
+  { key: 'settings', label: 'Settings', type: 'object' },
+  { key: 'headers', label: 'Headers', type: 'keyValuePairs' },
+  { key: 'body', label: 'Body', type: 'object' },
+  { key: 'capabilities', label: 'Capabilities', type: 'object' },
+  { key: 'variants', label: 'Variants', type: 'array' },
+  { key: 'cost', label: 'Cost', type: 'object' },
+  { key: 'limit', label: 'Limit', type: 'object' },
 ];
 
-// LSP Configuration Schema
-export const lspSchema: FieldSchema[] = [
-  {
-    key: 'command',
-    label: 'LSP Command',
-    type: 'stringArray',
-    description: 'Command and arguments to start the LSP server',
-    required: true,
-    placeholder: 'e.g., ["typescript-language-server", "--stdio"]'
-  },
-  {
-    key: 'extensions',
-    label: 'File Extensions',
-    type: 'stringArray',
-    description: 'File extensions this LSP handles (e.g., .ts, .js)',
-    placeholder: '.ts'
-  },
-  {
-    key: 'disabled',
-    label: 'Disabled',
-    type: 'boolean',
-    description: 'Disable this LSP server',
-    defaultValue: false
-  },
-  {
-    key: 'env',
-    label: 'Environment Variables',
-    type: 'keyValuePairs',
-    description: 'Environment variables for the LSP process'
-  },
-  {
-    key: 'initialization',
-    label: 'Initialization Options',
-    type: 'object',
-    description: 'LSP initialization options (JSON object)'
-  }
+// $defs Config.ProviderEncoded
+export const providerSchema: FieldSchema[] = [
+  { key: 'canonical', label: 'Canonical', type: 'string' },
+  { key: 'name', label: 'Name', type: 'string' },
+  { key: 'env', label: 'Env', type: 'stringArray' },
+  { key: 'package', label: 'Package', type: 'string' },
+  { key: 'compatibility', label: 'Compatibility', type: 'object' },
+  { key: 'settings', label: 'Settings', type: 'object' },
+  { key: 'headers', label: 'Headers', type: 'keyValuePairs' },
+  { key: 'body', label: 'Body', type: 'object' },
+  { key: 'identity', label: 'Identity', type: 'string' },
+  { key: 'models', label: 'Models', type: 'object' },
 ];
 
-// Tools Configuration Schema
-// Note: Tools in OpenCode are simple boolean toggles (tool_name: true/false)
-// This schema is simplified to match the actual structure
-export const toolsSchema: FieldSchema[] = [
-  {
-    key: 'enabled',
-    label: 'Enabled',
-    type: 'boolean',
-    description: 'Enable/disable this tool',
-    defaultValue: true,
-    required: true
-  }
-];
-
-// MCP Server Configuration Schema
+// $defs Mcp.LocalConfigEncoded / Mcp.RemoteConfigEncoded
 export const mcpSchema: FieldSchema[] = [
-  {
-    key: 'command',
-    label: 'Command',
-    type: 'stringArray',
-    description: 'Command and arguments to start the MCP server',
-    required: true,
-    placeholder: 'e.g., ["npx", "-y", "@modelcontextprotocol/server-filesystem"]'
-  },
-  {
-    key: 'environment',
-    label: 'Environment Variables',
-    type: 'keyValuePairs',
-    description: 'Environment variables for the MCP server process'
-  },
-  {
-    key: 'enabled',
-    label: 'Enabled',
-    type: 'boolean',
-    description: 'Enable this MCP server on startup',
-    defaultValue: true
-  },
-  {
-    key: 'timeout',
-    label: 'Timeout (ms)',
-    type: 'number',
-    description: 'Connection timeout in milliseconds',
-    placeholder: '5000',
-    min: 1
-  }
+  { key: 'type', label: 'Type', type: 'enum', enumValues: ['local', 'remote'], defaultValue: 'local', required: true },
+  { key: 'command', label: 'Command', type: 'stringArray', required: true },
+  { key: 'cwd', label: 'Cwd', type: 'string' },
+  { key: 'environment', label: 'Environment', type: 'keyValuePairs' },
+  { key: 'url', label: 'Url', type: 'string', required: true },
+  { key: 'headers', label: 'Headers', type: 'keyValuePairs' },
+  { key: 'oauth', label: 'OAuth', type: 'object' },
+  { key: 'identity', label: 'Identity', type: 'string' },
+  { key: 'disabled', label: 'Disabled', type: 'boolean' },
+  { key: 'codemode', label: 'Codemode', type: 'boolean' },
+  { key: 'protocol', label: 'Protocol', type: 'enum', enumValues: ['legacy', 'auto', '2026-07-28'] },
+  { key: 'pool', label: 'Pool', type: 'boolean' },
+  { key: 'timeout', label: 'Timeout', type: 'object' },
 ];
 
-// Formatter Configuration Schema
+// $defs Config.LSP.ServerEncoded
+export const lspSchema: FieldSchema[] = [
+  { key: 'command', label: 'Command', type: 'stringArray', required: true },
+  { key: 'extensions', label: 'Extensions', type: 'stringArray' },
+  { key: 'disabled', label: 'Disabled', type: 'boolean', defaultValue: false },
+  { key: 'env', label: 'Env', type: 'keyValuePairs' },
+  { key: 'initialization', label: 'Initialization', type: 'object' },
+];
+
+// $defs Config.Formatter.EntryEncoded
 export const formatterSchema: FieldSchema[] = [
-  {
-    key: 'command',
-    label: 'Command',
-    type: 'stringArray',
-    description: 'Command and arguments to run the formatter',
-    required: true,
-    placeholder: 'e.g., ["prettier", "--write"]'
-  },
-  {
-    key: 'extensions',
-    label: 'File Extensions',
-    type: 'stringArray',
-    description: 'File extensions this formatter handles (e.g., .ts, .js)',
-    placeholder: '.js'
-  },
-  {
-    key: 'environment',
-    label: 'Environment Variables',
-    type: 'keyValuePairs',
-    description: 'Environment variables for the formatter process'
-  },
-  {
-    key: 'disabled',
-    label: 'Disabled',
-    type: 'boolean',
-    description: 'Disable this formatter',
-    defaultValue: false
-  }
+  { key: 'disabled', label: 'Disabled', type: 'boolean', defaultValue: false },
+  { key: 'command', label: 'Command', type: 'stringArray' },
+  { key: 'environment', label: 'Environment', type: 'keyValuePairs' },
+  { key: 'extensions', label: 'Extensions', type: 'stringArray' },
 ];
 
-// File Edited Hook Configuration Schema
-// For experimental.hook.file_edited.<glob-pattern>
-export const fileEditedHookSchema: FieldSchema[] = [
-  {
-    key: 'command',
-    label: 'Command',
-    type: 'stringArray',
-    description: 'Command and arguments to execute when files matching the pattern are edited',
-    required: true,
-    placeholder: 'e.g., ["echo", "File edited"]'
-  },
-  {
-    key: 'environment',
-    label: 'Environment Variables',
-    type: 'keyValuePairs',
-    description: 'Environment variables for the hook command'
-  }
+// $defs Config.Plugin.EntryEncoded
+export const pluginSchema: FieldSchema[] = [
+  { key: 'package', label: 'Package', type: 'string', required: true },
+  { key: 'options', label: 'Options', type: 'object' },
 ];
 
-// Session Completed Hook Configuration Schema
-// For experimental.hook.session_completed array items
-export const sessionCompletedHookSchema: FieldSchema[] = [
+export const permissionRuleSchema: FieldSchema[] = [
+  { key: 'action', label: 'Action', type: 'string', required: true },
+  { key: 'resource', label: 'Resource', type: 'string', required: true },
+  { key: 'effect', label: 'Effect', type: 'enum', enumValues: ['allow', 'deny', 'ask'], required: true },
+];
+
+// $defs ConfigV2.Experimental.Policy
+export const policyRuleSchema: FieldSchema[] = [
   {
-    key: 'command',
-    label: 'Command',
-    type: 'stringArray',
-    description: 'Command and arguments to execute when a session completes',
+    key: 'action',
+    label: 'Action',
+    type: 'enum',
+    enumValues: [
+      'provider.use',
+      'tool.use',
+      'experimental.tool.auto',
+      'experimental.permission.save',
+      'experimental.server.pair',
+      'integration.connect',
+      'integration.use',
+      'mcp.use',
+      'skill.use',
+      'plugin.use',
+      'websearch.use',
+    ],
     required: true,
-    placeholder: 'e.g., ["notify-send", "Session completed"]'
   },
-  {
-    key: 'environment',
-    label: 'Environment Variables',
-    type: 'keyValuePairs',
-    description: 'Environment variables for the hook command'
-  }
+  { key: 'resource', label: 'Resource', type: 'string', required: true },
+  { key: 'effect', label: 'Effect', type: 'enum', enumValues: ['allow', 'deny'], required: true },
+];
+
+// $defs Config.Reference.GitEncoded
+export const gitReferenceSchema: FieldSchema[] = [
+  { key: 'repository', label: 'Repository', type: 'string', required: true },
+  { key: 'branch', label: 'Branch', type: 'string' },
+  { key: 'description', label: 'Description', type: 'string' },
+  { key: 'hidden', label: 'Hidden', type: 'boolean' },
+];
+
+// $defs Config.Reference.LocalEncoded
+export const localReferenceSchema: FieldSchema[] = [
+  { key: 'path', label: 'Path', type: 'string', required: true },
+  { key: 'description', label: 'Description', type: 'string' },
+  { key: 'hidden', label: 'Hidden', type: 'boolean' },
+];
+
+// $defs Config.Worktree
+export const worktreeSchema: FieldSchema[] = [
+  { key: 'directory', label: 'Directory', type: 'string', required: true },
 ];

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ConfigOption } from '$lib/types';
+  import FieldHelp from '$lib/components/FieldHelp.svelte';
 
   let { option }: { option: ConfigOption } = $props();
 
@@ -31,6 +32,7 @@
   <div class="label-section">
     <span class="label">{option.label}</span>
     <span class="path">{option.path}</span>
+    <FieldHelp path={option.path} description={option.description} type={option.valueType} />
     <span class="type-badge" class:string={option.valueType === 'string'} class:number={option.valueType === 'number'} class:array={option.valueType === 'array'} class:object={option.valueType === 'object'}>
       {getTypeLabel(option.valueType)}
     </span>

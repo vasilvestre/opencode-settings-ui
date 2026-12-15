@@ -92,6 +92,71 @@ export interface ValidationResult {
 }
 
 /**
+ * One finding reported by a deterministic configuration check
+ */
+export interface Finding {
+  severity: 'error' | 'warning' | 'info';
+  path: string;
+  code: string;
+  message: string;
+}
+
+/**
+ * One instruction source from the config, resolved on disk
+ */
+export interface InstructionEntry {
+  path: string;
+  resolved: string;
+  exists: boolean;
+  size?: number;
+  source: 'config' | 'reference';
+}
+
+/**
+ * One reference entry from the config
+ */
+export interface ReferenceEntry {
+  alias: string;
+  path?: string;
+  repository?: string;
+  branch?: string;
+  description?: string;
+  exists?: boolean;
+}
+
+/**
+ * Hooks detected in plugin source without executing it
+ */
+export interface PluginHooks {
+  context: boolean;
+  compaction: boolean;
+  legacySystemTransform: boolean;
+}
+
+/**
+ * One plugin seen in the config or discovered in a plugins directory
+ */
+export interface PluginEntry {
+  id: string;
+  origins: ('configured' | 'discovered')[];
+  entry: string;
+  resolvedEntry: string;
+  hooks: PluginHooks;
+  injectedFiles: string[];
+  isDirectory: boolean;
+  scanned?: boolean;
+}
+
+/**
+ * Prompt sources of one configuration scope
+ */
+export interface Inventory {
+  instructions: InstructionEntry[];
+  references: ReferenceEntry[];
+  plugins: PluginEntry[];
+}
+
+/**
  * Configuration for an MCP (Model Context Protocol) server
  */
 export interface McpServerConfig {

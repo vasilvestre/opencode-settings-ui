@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ConfigOption } from '$lib/types';
   import { updateOption, validateOptionValue } from '$lib/config-api';
+  import FieldHelp from '$lib/components/FieldHelp.svelte';
   
   let { 
     option, 
@@ -15,6 +16,7 @@
   let validationError = $state('');
   let isValidating = $state(false);
   let isDirty = $state(false);
+  let justSaved = $state(false);
 
   // Check if this is an enum-constrained string
   const hasEnumValues = $derived(
@@ -26,6 +28,7 @@
     const target = event.target as HTMLInputElement | HTMLSelectElement;
     inputValue = target.value;
     isDirty = true;
+    justSaved = false;
     validationError = ''; // Clear errors on input
   }
 
@@ -45,6 +48,11 @@
         // Value is valid, save it
         await updateOption(scope, option.path, inputValue);
         isDirty = false;
+        justSaved = true;
+        // Clear saved indicator after 2 seconds
+        setTimeout(() => {
+          justSaved = false;
+        }, 2000);
       }
     } catch (error) {
       validationError = error instanceof Error ? error.message : 'Validation failed';
@@ -65,9 +73,7 @@
   <div class="label-section">
     <label for={option.path} class="label">{option.label}</label>
     <span class="path">{option.path}</span>
-    {#if option.description}
-      <span class="description">{option.description}</span>
-    {/if}
+    <FieldHelp path={option.path} description={option.description} type={option.valueType} />
   </div>
   
   <div class="input-section">
@@ -102,10 +108,10 @@
     
     {#if isValidating}
       <span class="validation-spinner">⏳</span>
-    {/if}
-    
-    {#if isDirty && !validationError}
-      <span class="unsaved-indicator">•</span>
+    {:else if justSaved}
+      <span class="saved-indicator" title="Saved successfully">✓</span>
+    {:else if isDirty && !validationError}
+      <span class="unsaved-indicator" title="Unsaved changes">•</span>
     {/if}
   </div>
   
@@ -225,6 +231,19 @@
     color: #ff9800;
     font-size: 20px;
     line-height: 1;
+  }
+
+  .saved-indicator {
+    color: #4caf50;
+    font-size: 18px;
+    font-weight: bold;
+    line-height: 1;
+    animation: fadeIn 0.3s ease-in;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
   }
 
   .validation-error {

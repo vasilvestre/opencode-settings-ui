@@ -1,13 +1,16 @@
 <script lang="ts">
   import type { ConfigOption } from '$lib/types';
   import { addArrayItem, removeArrayItem, reorderArrayItem } from '$lib/config-api';
+  import FieldHelp from '$lib/components/FieldHelp.svelte';
   
   let { 
     option, 
-    scope = 'global' 
+    scope = 'global',
+    itemType: forcedItemType = undefined
   }: { 
     option: ConfigOption;
     scope?: 'global' | 'project' | 'custom';
+    itemType?: 'string' | 'number' | 'boolean' | 'object';
   } = $props();
 
   // Local state
@@ -20,13 +23,32 @@
 
   // Determine item type (assume homogeneous arrays)
   const itemType = $derived(() => {
+    if (forcedItemType) return forcedItemType;
     if (items.length === 0) return 'string';
     const first = items[0];
     if (typeof first === 'string') return 'string';
     if (typeof first === 'number') return 'number';
     if (typeof first === 'boolean') return 'boolean';
-    return 'string'; // Default
+    if (typeof first === 'object' && first !== null) return 'object';
+    return 'string';
   });
+
+  function parseItem(raw: string): { ok: true; value: unknown } | { ok: false; error: string } {
+    const type = itemType();
+    if (type === 'number') {
+      const num = parseFloat(raw);
+      return isNaN(num) ? { ok: false, error: 'Must be a valid number' } : { ok: true, value: num };
+    }
+    if (type === 'boolean') return { ok: true, value: raw.toLowerCase() === 'true' };
+    if (type === 'object') {
+      try {
+        return { ok: true, value: JSON.parse(raw) };
+      } catch {
+        return { ok: false, error: 'Must be valid JSON' };
+      }
+    }
+    return { ok: true, value: raw };
+  }
 
   // Format item for display
   function formatItem(item: unknown): string {
@@ -42,20 +64,12 @@
     isAdding = true;
 
     try {
-      // Parse value based on item type
-      let parsedValue: unknown = newItemValue;
-      const type = itemType();
-      
-      if (type === 'number') {
-        parsedValue = parseFloat(newItemValue);
-        if (isNaN(parsedValue as number)) {
-          error = 'Must be a valid number';
-          isAdding = false;
-          return;
-        }
-      } else if (type === 'boolean') {
-        parsedValue = newItemValue.toLowerCase() === 'true';
+      const parsed = parseItem(newItemValue);
+      if (!parsed.ok) {
+        error = parsed.error;
+        return;
       }
+      const parsedValue = parsed.value;
 
       await addArrayItem(scope, option.path, parsedValue);
       
@@ -138,19 +152,12 @@
     error = '';
 
     try {
-      // Parse value based on item type
-      let parsedValue: unknown = editValue;
-      const type = itemType();
-      
-      if (type === 'number') {
-        parsedValue = parseFloat(editValue);
-        if (isNaN(parsedValue as number)) {
-          error = 'Must be a valid number';
-          return;
-        }
-      } else if (type === 'boolean') {
-        parsedValue = editValue.toLowerCase() === 'true';
+      const parsed = parseItem(editValue);
+      if (!parsed.ok) {
+        error = parsed.error;
+        return;
       }
+      const parsedValue = parsed.value;
 
       // Remove old item and add new one at same position
       await removeArrayItem(scope, option.path, index);
@@ -182,9 +189,7 @@
   <div class="label-section">
     <span class="label">{option.label}</span>
     <span class="path">{option.path}</span>
-    {#if option.description}
-      <span class="description">{option.description}</span>
-    {/if}
+    <FieldHelp path={option.path} description={option.description} type={option.valueType} />
     <span class="item-count">{items.length} item{items.length !== 1 ? 's' : ''}</span>
   </div>
 

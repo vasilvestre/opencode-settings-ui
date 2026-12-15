@@ -4,6 +4,7 @@
   import StringOption from './StringOption.svelte';
   import NumberOption from './NumberOption.svelte';
   import ArrayOption from './ArrayOption.svelte';
+  import FieldHelp from '$lib/components/FieldHelp.svelte';
   
   let { 
     option, 
@@ -25,7 +26,7 @@
   let isAddingProperty = $state(false);
   let newPropertyKey = $state('');
   let newPropertyValue = $state('');
-  let newPropertyType = $state<'string' | 'number' | 'boolean'>('string');
+  let newPropertyType = $state<'string' | 'number' | 'boolean' | 'object'>('string');
   let error = $state('');
 
   // Convert object entries to ConfigOption array for rendering
@@ -100,6 +101,13 @@
         }
       } else if (newPropertyType === 'boolean') {
         parsedValue = newPropertyValue.toLowerCase() === 'true';
+      } else if (newPropertyType === 'object') {
+        try {
+          parsedValue = JSON.parse(newPropertyValue);
+        } catch {
+          error = 'Must be valid JSON';
+          return;
+        }
       }
 
       // Update local state
@@ -166,6 +174,7 @@
     <div class="label-section">
       <span class="label">{option.label}</span>
       <span class="path">{option.path}</span>
+      <FieldHelp path={option.path} description={option.description} type={option.valueType} />
       <span class="property-count">{propertyCount} {propertyCount === 1 ? 'property' : 'properties'}</span>
     </div>
     <button 
@@ -196,6 +205,7 @@
             <option value="string">String</option>
             <option value="number">Number</option>
             <option value="boolean">Boolean</option>
+            <option value="object">Object (JSON)</option>
           </select>
           <input
             class="property-value-input"

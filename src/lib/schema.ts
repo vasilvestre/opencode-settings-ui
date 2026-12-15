@@ -1,5 +1,3 @@
-import { invoke } from '@tauri-apps/api/core';
-
 /**
  * JSON Schema structure for OpenCode configuration
  */
@@ -48,22 +46,40 @@ export interface SchemaProperty {
  * @returns The configuration schema
  */
 export async function getConfigSchema(): Promise<ConfigSchema> {
-  return await invoke('get_config_schema');
+  const response = await fetch('/api/schema');
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(
+      typeof data === 'object' && data !== null && typeof data.error === 'string'
+        ? data.error
+        : `Request failed with status ${response.status}`
+    );
+  }
+  return data as ConfigSchema;
 }
 
 /**
- * Trigger a background update of the configuration schema
+ * Trigger an update of the configuration schema
  * 
- * This fetches the latest schema from opencode.ai asynchronously.
- * The update happens in the background and does not block.
+ * This fetches the latest schema from opencode.ai and caches it.
  * Future calls to getConfigSchema() will return the updated schema.
  * 
- * If the update fails (network error, etc.), the current schema remains unchanged.
- * 
- * @returns Promise that resolves when the update is triggered (not when it completes)
+ * @returns Promise that resolves when the update finishes
  */
 export async function updateConfigSchema(): Promise<void> {
-  await invoke('update_config_schema');
+  const response = await fetch('/api/schema/update', { method: 'POST' });
+  if (!response.ok) {
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const data = await response.json();
+      if (typeof data === 'object' && data !== null && typeof data.error === 'string') {
+        message = data.error;
+      }
+    } catch {
+      // keep the status message
+    }
+    throw new Error(message);
+  }
 }
 
 /**

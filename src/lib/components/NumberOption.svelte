@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ConfigOption } from '$lib/types';
   import { updateOption, validateOptionValue } from '$lib/config-api';
+  import FieldHelp from '$lib/components/FieldHelp.svelte';
   
   let { 
     option, 
@@ -80,9 +81,7 @@
   <div class="label-section">
     <label for={option.path} class="label">{option.label}</label>
     <span class="path">{option.path}</span>
-    {#if option.description}
-      <span class="description">{option.description}</span>
-    {/if}
+    <FieldHelp path={option.path} description={option.description} type={option.valueType} />
   </div>
   
   <div class="input-section">

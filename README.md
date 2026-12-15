@@ -1,11 +1,11 @@
 # OpenCode Settings UI
 
-A Tauri-based desktop application for managing OpenCode configuration files. Provides a graphical interface for reading and editing `opencode.json` files with full JSONC support, schema validation, and configuration merging.
+A local web application for managing OpenCode V2 configuration files. It edits `opencode.jsonc`/`opencode.json` (global, project, custom) and the CLI settings file `~/.config/opencode/cli.json`. Every field shows help taken from the official schema and the V2 docs.
 
 ## Technology Stack
 
 - **Frontend**: SvelteKit + Svelte 5 (with runes), TypeScript (strict mode)
-- **Backend**: Rust + Tauri 2
+- **Backend**: SvelteKit server routes (adapter-node)
 - **Runtime**: Bun
 - **Build**: Vite
 
@@ -15,29 +15,34 @@ A Tauri-based desktop application for managing OpenCode configuration files. Pro
 # Install dependencies
 bun install
 
-# Start development server (Vite only)
+# Start development server
 bun run dev
 
-# Start Tauri app in development mode
-bun run tauri dev
-
 # Build for production
-bun run tauri build
+bun run build
+
+# Start the production server
+bun build/index.js
 
 # Type checking
 bun run check
 bun run check:watch  # Watch mode
+```
 
-# Run Rust tests
-cd src-tauri && cargo test
+## Field reference
+
+The help text comes from `src/lib/reference-config.json` and `src/lib/reference-cli.json`. Regenerate them from the official schema and docs with:
+
+```bash
+bun scripts/build-reference.mjs
 ```
 
 ## Development Guidelines
 
 - **Code Standards**: See `AGENTS.md` for detailed coding conventions and build commands
-- **Project Constitution**: See `.specify/memory/constitution.md` for core architectural principles and governance
-- **Configuration Reference**: https://opencode.ai/docs/config/
+- **Configuration Reference**: https://opencode.ai/v2/docs/config
+- **CLI Settings Reference**: https://opencode.ai/v2/docs/cli/config
 
 ## Recommended IDE Setup
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode)
