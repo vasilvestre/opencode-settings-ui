@@ -1,21 +1,24 @@
 <script lang="ts">
+  import FieldHelp from '$lib/components/FieldHelp.svelte';
   interface Props {
     label: string;
     path: string;
     checked: boolean;
     disabled?: boolean;
-    onToggle: () => void;
+    onToggle: () => void | Promise<void>;
+    description?: string;
   }
 
-  let { label, path, checked = $bindable(), disabled = false, onToggle }: Props = $props();
+  let { label, path, checked, disabled = false, onToggle, description = '' }: Props = $props();
 
-  function handleClick() {
+  async function handleClick() {
     if (!disabled) {
-      onToggle();
+      await onToggle();
     }
   }
 </script>
 
+<div class="toggle-wrapper">
 <button
   type="button"
   class="toggle-row"
@@ -31,6 +34,8 @@
     <div class="toggle-thumb"></div>
   </div>
 </button>
+<FieldHelp path={path} description={description} />
+</div>
 
 <style>
   .toggle-row {
